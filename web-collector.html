@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SessionHarvest · 无扩展网页采集台</title>
+<meta name="description" content="在没有书签、没有扩展、不能安装任何辅助组件的云电脑里，用普通网页采集相邻页面的登录态：CORS 借道、目标页内 javascript: 指令、登录态盲测。" />
+<link rel="stylesheet" href="assets/styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='50' font-size='50'>🛰️</text></svg>" />
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1><span>SessionHarvest</span> · 无扩展网页采集台</h1>
+  <p class="muted" style="font-size:15px">
+    面向<b>云电脑没有书签、没有扩展、且不允许安装任何辅助组件</b>的场景：
+    采集台本身只是一个<b>普通网页</b>，在你<b>同一个浏览器的同一份登录配置</b>里，
+    尽可能把相邻页面的<b>登录态</b>或<b>登录态证明</b>取出来。
+  </p>
+  <div class="badges">
+    <span class="badge">纯网页 · 零安装</span>
+    <span class="badge">三条实测可行路线</span>
+    <span class="badge">明确标注硬限制</span>
+    <span class="badge">数据不经过任何服务器</span>
+  </div>
+  <p class="muted"><a href="index.html">← 回到 SessionHarvest 首页</a>（那页是给<b>能装扩展</b>的环境用的完整版）</p>
+</header>
+
+<div class="notice">
+  ⚠️ <strong>先把结论说清楚</strong>：普通网页<b>永远</b>读不到另一个源的
+  <code>document.cookie</code> / <code>localStorage</code> / <code>sessionStorage</code> / <code>IndexedDB</code>，
+  也<b>永远读不到 HttpOnly Cookie</b>（连同源 Service Worker、Cookie Store API 都读不到，实测已确认）。
+  下面三条路线是在这个硬边界内<b>还能真正拿到东西</b>的方案，
+  每条都做过浏览器级实测（测试脚本见仓库 <code>test/</code> 目录）。
+</div>
+
+<!-- ======================================================== 路线 A -->
+<section>
+  <h2><span class="n">A</span>CORS 借道 · 零点击，目标 API 允许带凭据就能直接读</h2>
+  <p class="sub">
+    采集台直接用 <code>fetch(url, { credentials: 'include' })</code> 请求目标接口。
+    <strong>实测结论</strong>：目标接口只要返回
+    <code>Access-Control-Allow-Origin: 采集台origin</code> + <code>Access-Control-Allow-Credentials: true</code>，
+    浏览器就会把该站的会话 Cookie 一起带上去，并把响应体交给本页 —— <strong>很多后台的 /api/me、/user/info 直接返回 token</strong>。
+  </p>
+
+  <div class="card">
+    <label class="muted" for="wc-relay-input">目标接口地址（一行一个，可填多个）</label>
+    <textarea id="wc-relay-input" rows="4" placeholder="https://admin.example.com/api/me&#10;https://admin.example.com/api/user/info"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn primary" id="wc-run-relay">开始借道采集</button>
+      <label class="muted"><input type="checkbox" id="wc-relay-diag" checked /> 同时做「不带凭据」对照探测（用于区分是没有 CORS，还是不允许带凭据）</label>
+    </div>
+    <div id="wc-relay-results" style="margin-top:12px"><p class="muted">还没有探测结果。</p></div>
+  </div>
+
+  <div class="card">
+    <h3 style="font-size:15px;margin:0 0 8px">判定含义</h3>
+    <table>
+      <thead><tr><th>结果</th><th>含义</th><th>下一步</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag t-session">带凭据读取成功</span></td><td>拿到了响应体，且请求带上了该站会话</td><td>看下面的疑似凭据清单，必要时导出</td></tr>
+        <tr><td><span class="tag t-id">可读但无凭据</span></td><td>服务端允许 CORS，但没开 <code>Access-Control-Allow-Credentials</code>，或本页 origin 不在白名单</td><td>让管理员把本页 origin 加进白名单；否则走路线 B</td></tr>
+        <tr><td><span class="tag t-access">会话被拒（401/403）</span></td><td>请求确实带上了凭据，但服务端不认</td><td>会话已过期，去目标站重新登录再采</td></tr>
+        <tr><td><span class="tag t-other">被浏览器拦截</span></td><td>没有任何可用的 CORS 头，跨源读被同源策略挡下</td><td>只能走路线 B（在目标页内采集）</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3 style="font-size:15px;margin:0 0 8px">跨站时的关键细节（实测）</h3>
+    <div class="muted" style="line-height:1.9">
+      · <strong>同站不同源</strong>（例如 <code>a.corp.com</code> 与 <code>b.corp.com</code>）：<code>SameSite=Lax</code> 的会话 Cookie <b>会</b>随请求带出，借道可拿到完整登录态。<br />
+      · <strong>真正跨站</strong>（不同可注册域）：实测只有 <code>SameSite=None; Secure</code> 的 Cookie 才会随跨站请求带出；
+      <code>Lax</code> 的不会 —— 此时接口多半返回 401，<b>不是</b>浏览器拦你，是会话没被送过去。<br />
+      · 采集台自己的 origin 在页面顶部会显示，<b>把它加进目标站 CORS 白名单</b>，路线 A 就能通（需要目标站管理员配合）。
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================== 路线 B -->
+<section>
+  <h2><span class="n">B</span>目标页内自采集 · 手动执行一条指令，其余全自动</h2>
+  <p class="sub">
+    这是<b>在完全不能安装任何东西</b>时唯一能拿到该页 <code>localStorage</code> / <code>sessionStorage</code> /
+    <code>IndexedDB</code> / 非 HttpOnly Cookie 的办法：
+    在<b>目标标签页</b>的地址栏执行一条 <code>javascript:</code> 指令，它会在<b>目标页自己的上下文</b>里就地读取，
+    然后把结果送回本页（静态站点也能收 —— 走 URL 片段回传，不需要任何后端）。
+  </p>
+
+  <div class="card">
+    <div class="row">
+      <button class="btn primary" id="wc-gen-instructions">生成采集指令</button>
+      <span class="muted">生成后按下面步骤在<b>目标页</b>执行一次</span>
+    </div>
+    <div id="wc-instructions" style="margin-top:12px"><p class="muted">点上面的按钮生成。</p></div>
+  </div>
+
+  <div class="card" style="border-color:rgba(245,158,11,.4)">
+    <h3 style="font-size:15px;margin:0 0 8px">执行步骤（浏览器实测有效的做法）</h3>
+    <div class="muted" style="line-height:2">
+      <strong>1.</strong> 切到<b>已经登录成功</b>的那个目标标签页。<br />
+      <strong>2.</strong> 点地址栏，<strong>先手动键入 <code>javascript:</code> 这 10 个字符</strong>，再把指令的剩余部分粘贴进去，回车。<br />
+      <span class="muted">（Chrome 出于安全会<b>在粘贴时把 <code>javascript:</code> 前缀抹掉</b>，所以前缀必须手打；或直接用下面的「控制台版」。）</span><br />
+      <strong>3.</strong> 指令执行后会<b>自动弹出一个采集台标签页</b>（<code>window.open</code>），结果就在本页的「采集结果」区；
+      若浏览器拦了弹窗，会退化为<b>当前标签页直接跳转</b>到采集台。<br />
+      <strong>4.</strong> 拿到结果后可以导出 <code>storageState</code> / <code>cookies.txt</code> / <code>tokens.txt</code> 等格式。
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="font-size:15px;margin:0 0 8px">采集结果</h3>
+    <div id="wc-payload"><p class="muted">还没有收到任何采集结果。</p></div>
+    <div id="wc-exports" class="row" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <h3 style="font-size:15px;margin:0 0 8px">这条路能拿到什么、拿不到什么</h3>
+    <div class="muted" style="line-height:1.9">
+      ✔ 能拿到：目标页的 <code>localStorage</code>、<code>sessionStorage</code>、<code>IndexedDB</code>（含全部记录）、
+      <b>非 HttpOnly</b> 的 Cookie、环境指纹。<br />
+      ✘ 拿不到：<b>HttpOnly Cookie</b>（浏览器明确不给网页代码，这是硬限制）、别的标签页、其它源的任何数据。<br />
+      ⚠ 目标页若设置了 <code>Content-Security-Policy: script-src 'self'</code>，会<b>拦截加载外部脚本</b> ——
+      这时用「自包含版」指令（不依赖外部脚本）；实测 Chrome 下 <code>javascript:</code> 指令本身<b>不受该 CSP 拦截</b>。<br />
+      ⚠ 指令是在目标页上下文里跑的，等同于你在那个页面上执行代码 —— 只对自己有权限的站点使用。
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================== 路线 C -->
+<section>
+  <h2><span class="n">C</span>登录态盲测 · 零点击，只判定「有没有登录」</h2>
+  <p class="sub">
+    有时候目标站<b>既不开 CORS</b>，你也<b>不方便在目标页执行指令</b>，但你只需要证明「这台云电脑是登录态」。
+    用一个 <code>&lt;img&gt;</code> 探针请求目标接口：返回图片 → 会话有效；返回 401/404 → 无效或被拒。
+    <strong>它拿不到 token，只能给出是/否</strong>。
+  </p>
+  <div class="card">
+    <label class="muted" for="wc-blind-input">探测地址（返回 200 时应当是图片，或任何能被浏览器当资源加载的响应）</label>
+    <input id="wc-blind-input" style="width:100%;background:#060d1c;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12.5px" placeholder="https://admin.example.com/api/session/ping" />
+    <div class="row" style="margin-top:10px"><button class="btn" id="wc-run-blind">开始盲测</button></div>
+    <div id="wc-blind-result" style="margin-top:12px"></div>
+    <div class="muted" style="margin-top:10px;line-height:1.9">
+      ⚠ 实测要点：跨站子资源请求<b>不会</b>带上 <code>SameSite=Lax</code> 的 Cookie，所以<b>跨站盲测大概率「未命中」</b>，
+      那不代表没登录，只代表 Cookie 没送过去；<b>同站</b>用这条最准。
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================== 边界 -->
+<section>
+  <h2><span class="n">!</span>能力边界（全部实测确认，不是理论推断）</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>目标</th><th>普通网页能不能拿到</th><th>实测依据</th></tr></thead>
+      <tbody>
+        <tr><td>同源 <code>document.cookie</code>（非 HttpOnly）</td><td>✔ 能</td><td>页面脚本直接可读</td></tr>
+        <tr><td>同源 <code>localStorage</code> / <code>sessionStorage</code></td><td>✔ 能</td><td>同上</td></tr>
+        <tr><td>同源 <code>IndexedDB</code></td><td>✔ 能</td><td><code>indexedDB.databases()</code> + <code>getAll()</code></td></tr>
+        <tr><td><b>跨源</b> cookie / storage / IndexedDB</td><td>✘ <b>不能</b></td><td>同源策略；iframe 里读也会被 <code>Blocked a frame with origin …</code> 拦下</td></tr>
+        <tr><td><b>HttpOnly Cookie</b></td><td>✘ <b>任何网页级代码都不能</b></td><td>同源 Service Worker 的 <code>request.headers</code> 里<b>没有</b> cookie；<code>cookieStore.getAll()</code> 也<b>只返回非 HttpOnly</b>；只有扩展 / CDP / 网络层能取</td></tr>
+        <tr><td>目标 API 允许带凭据 CORS 时的响应体</td><td>✔ 能（路线 A）</td><td><code>fetch(credentials:'include')</code> 实测可读</td></tr>
+        <tr><td>跨站请求能否带上会话</td><td>⚠ 取决于 SameSite</td><td>实测：跨站只带出 <code>SameSite=None</code> 的 Cookie；<code>Lax</code> 不带</td></tr>
+        <tr><td>Service Worker 读别的源的 Cookie</td><td>✘ 不能</td><td>SW 作用域仅限自身源</td></tr>
+        <tr><td><code>document.domain</code> 放宽</td><td>✘ 实际不可用</td><td>目标页不同时设置 <code>document.domain</code>，父页面读子框架照样被拦</td></tr>
+        <tr><td>地址栏 <code>javascript:</code> 指令采集目标页</td><td>✔ 能（路线 B，需手动执行一次）</td><td>实测可执行，能读该页 storage 并回传；Chrome 下不受目标页 <code>script-src</code> 拦截</td></tr>
+        <tr><td>登录态「是/否」判定</td><td>✔ 能（路线 C）</td><td><code>&lt;img&gt;</code> 探针可区分 200 / 401</td></tr>
+        <tr><td>别的标签页里的数据</td><td>✘ 不能</td><td>网页拿不到别的标签页；只有扩展 / CDP 能</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="notice">
+    ⚠️ <strong>合规</strong>：采集到的内容等同于账号密码。只对你自己拥有或已获授权的站点与账号使用；
+    导出的 <code>storageState</code> / <code>cookies.txt</code> / <code>tokens.txt</code> 不要提交到公开仓库或写进 CI 日志。
+  </div>
+</section>
+
+<footer>
+  <p>SessionHarvest · 无扩展网页采集台 · 纯前端实现，无后端、无追踪、无遥测；采集到的数据只在本页内存里，不上传。</p>
+</footer>
+
+</div>
+
+<script src="assets/formats.js"></script>
+<script src="assets/web-collector.js"></script>
+</body>
+</html>
