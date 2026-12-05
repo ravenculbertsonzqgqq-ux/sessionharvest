@@ -13,9 +13,10 @@
 
 | 入口 | 地址 |
 |---|---|
-| **在线站点**（安装便签 / 收集台 / 生成器 / 配套工具下载） | **https://sessionharvest.surge.sh/** |
-| GitHub 仓库（同一份源码） | https://github.com/ravenculbertsonzqgqq-ux/sessionharvest |
-| GitHub Pages 计划地址 | https://ravenculbertsonzqgqq-ux.github.io/sessionharvest/ |
+| **正式站点 · GitHub Pages**（安装便签 / 收集台 / 生成器 / 配套工具下载） | **https://ravenculbertsonzqgqq-ux.github.io/sessionharvest/** |
+| **备用站点 · Surge.sh**（同源镜像，主站故障时用） | **https://sessionharvest.surge.sh/** |
+| GitHub 仓库（完整项目源码，`main` 分支） | https://github.com/ravenculbertsonzqgqq-ux/sessionharvest |
+| GitHub Pages 站点源码（`gh-pages` 分支） | https://github.com/ravenculbertsonzqgqq-ux/sessionharvest/tree/gh-pages |
 
 **站点能做什么**
 
@@ -30,14 +31,23 @@
 > 便签里的「收集台地址」是**候选列表**（当前域名优先 + 备用域名），
 > 投递时逐个尝试，第一个应答 `sh-ack` 的即被采用 —— 所以同一份便签换域名也不会失效。
 
-**关于 GitHub Pages：** 仓库 `ravenculbertsonzqgqq-ux/sessionharvest` 已创建，
-但当前 PAT 只有读权限（缺 `Contents: Read and write`），无法推送内容。
-给 PAT 补上该权限后，一条命令即可上线：
+**已用你的 GitHub 账号上线：** 仓库 `ravenculbertsonzqgqq-ux/sessionharvest` 已建好，
+`main` 放完整项目（扩展 / CDP / 工具包 / 测试），`gh-pages` 放站点产物，
+Pages 已启用并构建成功。
+
+**重新发布（改了站点源码后）：**
 
 ```bash
-export GH_TOKEN=<你的 fine-grained PAT>
+# 1) 重建便签（让收集台指向你的正式域名）
+npm run build:site
+
+# 2) 推到 GitHub Pages
+export GH_TOKEN=<你的 PAT>          # 需 repo + workflow 权限
 bash site/deploy-github-pages.sh
-# → https://ravenculbertsonzqgqq-ux.github.io/sessionharvest/
+
+# 3) 同步到备用站（可选）
+export SURGE_LOGIN=... SURGE_TOKEN=...
+bash site/deploy-surge.sh
 ```
 
 ---
