@@ -442,6 +442,7 @@ npm run test:roundtrip
 npm run test:site     # 网页版本地端到端（起静态服务 + fixture 站点）
 npm run test:web      # 无扩展网页采集台端到端（CORS 借道 / 地址栏指令 / 盲测 / 导出）
 npm run test:limits   # 浏览器安全边界实测（跨源、HttpOnly、SW、document.domain、SameSite）
+npm run test:web:live # 线上采集台真机验收（线上生成指令 → 本地目标页执行 → 回传线上渲染）
 npm run test:live     # 网页版线上验收（node test/live.test.mjs https://sessionharvest.surge.sh/）
 npm run build:userscript  # 由共享内核重新生成用户脚本
 ```
@@ -548,6 +549,7 @@ cloud-browser-token-kit/
     ├── web-collector.test.mjs   ← 无扩展网页采集台端到端（CORS 借道 / 地址栏指令 / 盲测 / 导出）
     ├── probe-browser-limits.mjs ← 浏览器安全边界实测（22 条：跨源 / HttpOnly / SW / SameSite）
     ├── probe-dom-access.mjs    ← 跨源 DOM 访问矩阵（6 组：同站≠同源 / document.domain）
+    ├── web-collector-live.test.mjs ← 线上采集台真机验收（线上 ↔ 本地目标页全链路）
     └── live.test.mjs            ← 线上站点验收
 ```
 
