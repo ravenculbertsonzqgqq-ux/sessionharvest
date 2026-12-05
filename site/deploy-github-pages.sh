@@ -47,19 +47,27 @@ fi
 
 # 校验写权限（这一步会明确告诉我们 PAT 是否缺 Contents: Write）
 echo "▶ 校验仓库写权限"
+PROBE=".perm-probe"
+PROBE_BODY='{"message":"probe","content":"cHJvYmUK"}'
+# 若探针文件已存在，PUT 需要带 sha
+PROBE_SHA=$(curl -sf "${AUTH[@]}" "${API}/repos/${REPO_OWNER}/${REPO_NAME}/contents/${PROBE}" \
+  | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('sha',''))" 2>/dev/null || true)
+if [[ -n "$PROBE_SHA" ]]; then
+  PROBE_BODY="{\"message\":\"probe\",\"content\":\"cHJvYmUK\",\"sha\":\"${PROBE_SHA}\"}"
+fi
 WRITE_OK=$(curl -s -o /dev/null -w '%{http_code}' "${AUTH[@]}" \
-  -X PUT "${API}/repos/${REPO_OWNER}/${REPO_NAME}/contents/.perm-probe" \
-  -d '{"message":"probe","content":"cHJvYmUK"}')
+  -X PUT "${API}/repos/${REPO_OWNER}/${REPO_NAME}/contents/${PROBE}" \
+  -d "$PROBE_BODY")
 if [[ "$WRITE_OK" != "201" && "$WRITE_OK" != "200" ]]; then
   echo "✗ 仓库写权限不足（HTTP $WRITE_OK）。"
   echo "  请在 GitHub → Settings → Developer settings → Fine-grained tokens 里，"
   echo "  给该 PAT 加上：Repository permissions → Contents: Read and write。"
   exit 1
 fi
-curl -sf "${AUTH[@]}" -X DELETE "${API}/repos/${REPO_OWNER}/${REPO_NAME}/contents/.perm-probe" >/dev/null || true
+curl -sf "${AUTH[@]}" -X DELETE "${API}/repos/${REPO_OWNER}/${REPO_NAME}/contents/${PROBE}" >/dev/null || true
 
 echo "▶ 组装发布目录"
-PUBLISH_DIR="$(bash "$SCRIPT_DIR/build-publish.sh" "$PUBLISH_DIR" | tail -n 1 | sed 's/.*: //')"
+PUBLISH_DIR="$(bash "$SCRIPT_DIR/build-publish.sh" "$PUBLISH_DIR" | sed -n 's/^PUBLISH_DIR=//p' | tail -n 1)"
 echo "  发布目录: ${PUBLISH_DIR}"
 
 # Pages 源分支决定文件要提交到哪个分支

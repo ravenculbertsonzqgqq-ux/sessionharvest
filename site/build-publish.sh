@@ -45,3 +45,6 @@ echo ""
 echo "✅ 发布目录已就绪: ${OUT}"
 find "$OUT" -maxdepth 2 -type d | sed "s|${OUT}|.|" | sort
 ls -la "$OUT/downloads"
+
+# 供调用方解析（只输出一行纯路径）
+echo "PUBLISH_DIR=${OUT}"

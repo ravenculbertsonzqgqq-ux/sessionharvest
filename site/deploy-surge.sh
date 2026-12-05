@@ -28,7 +28,7 @@ if [[ -z "${SURGE_LOGIN:-}" || -z "${SURGE_TOKEN:-}" ]]; then
 fi
 
 echo "▶ 组装发布目录（便签候选：Surge 优先 + GitHub 兜底）"
-PUBLISH_DIR="$(bash "$SCRIPT_DIR/build-publish.sh" "$PUBLISH_DIR" | tail -n 1 | sed 's/.*: //')"
+PUBLISH_DIR="$(bash "$SCRIPT_DIR/build-publish.sh" "$PUBLISH_DIR" | sed -n 's/^PUBLISH_DIR=//p' | tail -n 1)"
 
 echo "▶ 用便签构建脚本生成以 ${DOMAIN} 为首选收集台的产物"
 node "$SCRIPT_DIR/build-bookmarklets.mjs" \

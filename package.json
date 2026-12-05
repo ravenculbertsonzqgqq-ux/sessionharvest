@@ -19,7 +19,8 @@
     "build:site": "node site/build-bookmarklets.mjs --urls https://ravenculbertsonzqgqq-ux.github.io/sessionharvest/,https://sessionharvest.surge.sh/ --out site/bookmarklets",
     "deploy:pages": "bash site/deploy-github-pages.sh",
     "test:floating": "node test/floating.test.mjs",
-    "build:userscript": "node site/build-userscript.mjs"
+    "build:userscript": "node site/build-userscript.mjs",
+    "test:floating:live": "node test/floating-live.test.mjs"
   },
   "license": "MIT",
   "devDependencies": {

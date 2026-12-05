@@ -338,6 +338,7 @@ npm run test:cdp
 npm run test:bookmarklet
 npm run test:extension
 npm run test:floating  # 悬浮球坞端到端（多标签自动出现 / 采集 / 拖动 / 工具栏徽标 / 用户脚本）
+npm run test:floating:live  # 线上悬浮球验收（下载线上插件包与用户脚本后真机验证）
 npm run test:roundtrip
 npm run test:site     # 网页版本地端到端（起静态服务 + fixture 站点）
 npm run test:live     # 网页版线上验收（node test/live.test.mjs https://sessionharvest.surge.sh/）
@@ -359,6 +360,9 @@ npm run build:userscript  # 由共享内核重新生成用户脚本
   导出下载、便签面板与 IndexedDB/token 采集、跨页投递到收集台
 * **网页版线上**（16 项，对着线上地址实跑）：上面全部 + 首页 200 + 收集台弹窗真实回传
   + 用户脚本与插件包可下载
+* **线上悬浮球**（19 项，**直接下载线上发布物**后真机跑）：线上插件包可下载/可解压/manifest 为 2.1.0、
+  两个标签页自动出现悬浮球、徽标计数与高亮、点开面板、完整采集拿到 IndexedDB/token、
+  **扩展补齐 HttpOnly Cookie**、工具栏徽标同步、线上用户脚本可注入并采到 IndexedDB
 
 ---
 
@@ -414,6 +418,7 @@ cloud-browser-token-kit/
     ├── fixture.mjs  helpers.mjs
     ├── run.mjs  ext.test.mjs  bookmarklet.test.mjs  roundtrip.mjs
     ├── floating.test.mjs        ← 悬浮球坞端到端（多标签 / HttpOnly / 拖动 / 徽标）
+    ├── floating-live.test.mjs   ← 线上悬浮球验收（用线上下载的插件包与用户脚本实跑）
     └── live.test.mjs            ← 线上站点验收
 ```
 
