@@ -46,25 +46,30 @@ if ! curl -sf "${AUTH[@]}" "${API}/repos/${REPO_OWNER}/${REPO_NAME}" >/dev/null;
 fi
 
 # 校验写权限（这一步会明确告诉我们 PAT 是否缺 Contents: Write）
+# ⚠️ 探针必须放在【一次性分支】上：写 main 会产生无意义的 "probe" 提交污染历史。
 echo "▶ 校验仓库写权限"
+PROBE_BRANCH="_perm_probe_$$"
 PROBE=".perm-probe"
-PROBE_BODY='{"message":"probe","content":"cHJvYmUK"}'
-# 若探针文件已存在，PUT 需要带 sha
-PROBE_SHA=$(curl -sf "${AUTH[@]}" "${API}/repos/${REPO_OWNER}/${REPO_NAME}/contents/${PROBE}" \
-  | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('sha',''))" 2>/dev/null || true)
-if [[ -n "$PROBE_SHA" ]]; then
-  PROBE_BODY="{\"message\":\"probe\",\"content\":\"cHJvYmUK\",\"sha\":\"${PROBE_SHA}\"}"
+BASE_SHA=$(curl -sf "${AUTH[@]}" "${API}/repos/${REPO_OWNER}/${REPO_NAME}/git/ref/heads/${BRANCH}" \
+  | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('object',{}).get('sha',''))" 2>/dev/null || true)
+if [[ -z "$BASE_SHA" ]]; then
+  echo "  (无法读取 ${BRANCH} 分支，跳过探针)"
+else
+  curl -sf "${AUTH[@]}" -X POST "${API}/repos/${REPO_OWNER}/${REPO_NAME}/git/refs" \
+    -d "{\"ref\":\"refs/heads/${PROBE_BRANCH}\",\"sha\":\"${BASE_SHA}\"}" >/dev/null || true
+  WRITE_OK=$(curl -s -o /dev/null -w '%{http_code}' "${AUTH[@]}" \
+    -X PUT "${API}/repos/${REPO_OWNER}/${REPO_NAME}/contents/${PROBE}" \
+    -d "{\"message\":\"probe\",\"content\":\"cHJvYmUK\",\"branch\":\"${PROBE_BRANCH}\"}")
+  # 清理探针分支（连同其中的探针文件一起消失，主分支历史不受影响）
+  curl -sf "${AUTH[@]}" -X DELETE "${API}/repos/${REPO_OWNER}/${REPO_NAME}/git/refs/heads/${PROBE_BRANCH}" >/dev/null || true
+  if [[ "$WRITE_OK" != "201" && "$WRITE_OK" != "200" ]]; then
+    echo "✗ 仓库写权限不足（HTTP $WRITE_OK）。"
+    echo "  请在 GitHub → Settings → Developer settings → Fine-grained tokens 里，"
+    echo "  给该 PAT 加上：Repository permissions → Contents: Read and write。"
+    exit 1
+  fi
+  echo "  写权限正常"
 fi
-WRITE_OK=$(curl -s -o /dev/null -w '%{http_code}' "${AUTH[@]}" \
-  -X PUT "${API}/repos/${REPO_OWNER}/${REPO_NAME}/contents/${PROBE}" \
-  -d "$PROBE_BODY")
-if [[ "$WRITE_OK" != "201" && "$WRITE_OK" != "200" ]]; then
-  echo "✗ 仓库写权限不足（HTTP $WRITE_OK）。"
-  echo "  请在 GitHub → Settings → Developer settings → Fine-grained tokens 里，"
-  echo "  给该 PAT 加上：Repository permissions → Contents: Read and write。"
-  exit 1
-fi
-curl -sf "${AUTH[@]}" -X DELETE "${API}/repos/${REPO_OWNER}/${REPO_NAME}/contents/${PROBE}" >/dev/null || true
 
 echo "▶ 组装发布目录"
 PUBLISH_DIR="$(bash "$SCRIPT_DIR/build-publish.sh" "$PUBLISH_DIR" | sed -n 's/^PUBLISH_DIR=//p' | tail -n 1)"
