@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SessionHarvest · 网页登录态采集与迁移</title>
+<meta name="description" content="把任意已登录网页的登录态（Cookie/localStorage/IndexedDB/token）用便签脚本提取出来，智能整理并导出为 JSON / cookies.txt / Playwright storageState 等格式，用于无缝复用登录态。" />
+<link rel="stylesheet" href="assets/styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='50' font-size='50'>🔑</text></svg>" />
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1><span>SessionHarvest</span> · 网页登录态采集与迁移</h1>
+  <p>把任意<strong>已登录网页</strong>的登录凭据（Cookie / localStorage / sessionStorage / IndexedDB / Authorization 头）用「网址便签脚本」一键提取出来，在本页<strong>智能整理</strong>后，按需导出为 <code>JSON</code> / <code>cookies.txt</code> / <code>Playwright storageState</code> / <code>tokens.txt</code> / <code>CSV</code> 等格式，用于<strong>迁移复用登录态、无缝登录</strong>。</p>
+  <p class="muted">全部处理都在你自己的浏览器本地完成，页面不联网上传任何数据。</p>
+  <div class="badges">
+    <span class="badge">免安装 · 拖到书签栏即用</span>
+    <span class="badge">跨浏览器通用</span>
+    <span class="badge">支持已登录页面</span>
+    <span class="badge">HttpOnly / IndexedDB / JWT 识别</span>
+    <span class="badge">多格式导出</span>
+  </div>
+</header>
+
+<!-- ============================================================ 安装 -->
+<section>
+  <h2><span class="n">1</span>安装便签脚本</h2>
+  <p class="sub">把下面任意一个按钮<strong>拖到浏览器书签栏</strong>（或右键 → 收藏此链接）。之后在任意已登录站点点一下即可。</p>
+
+  <div class="grid">
+    <div class="card">
+      <h3 style="margin:0 0 4px;font-size:16px">① 完整采集 <span class="tag t-jwt">推荐</span></h3>
+      <p class="muted">浮层展示 storage + cookies + IndexedDB + 环境指纹，可直接下载 JSON / tokens.txt / cookies.txt，或一键送到本页收集台。</p>
+      <a class="btn primary drag" id="bm-full" href="#">⬇ 拖我到书签栏</a>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-copy="full">复制代码</button></div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 4px;font-size:16px">② 找 Token（极简）</h3>
+      <p class="muted">代码最短，只在右上角列出「键 = 值」形式的疑似 token，不打扰页面。</p>
+      <a class="btn violet drag" id="bm-peek" href="#">⬇ 拖我到书签栏</a>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-copy="peek">复制代码</button></div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 4px;font-size:16px">③ 复制 Token</h3>
+      <p class="muted">不弹面板，直接把 token 列表写入剪贴板并给出提示。</p>
+      <a class="btn green drag" id="bm-copy" href="#">⬇ 拖我到书签栏</a>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-copy="copy">复制代码</button></div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 4px;font-size:16px">④ 抓请求（cURL）</h3>
+      <p class="muted">挂钩页面 <code>fetch</code>/<code>XHR</code>，实时生成可重放的 cURL 命令（含 Authorization 与请求体）。</p>
+      <a class="btn amber drag" id="bm-curl" href="#">⬇ 拖我到书签栏</a>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-copy="curl">复制代码</button></div>
+    </div>
+  </div>
+
+  <div class="notice" style="margin-top:12px">
+    ⚠️ 浏览器可能提示"不允许拖拽到书签栏"或拦截弹窗：把便签链接<strong>复制到地址栏</strong>回车即可（Chrome 会阻止粘贴 <code>javascript:</code> 开头的地址，需手动输入 <code>javascript</code> 再粘贴其余部分）。
+  </div>
+</section>
+
+<!-- ============================================================ 收集台 -->
+<section>
+  <h2><span class="n">2</span>收集台 · 智能整理</h2>
+  <p class="sub">在目标页点「① 完整采集 → 发送到收集台」，会自动<strong>弹出一个收集台窗口</strong>并把数据投递进去；也可以直接把便签复制的 JSON 粘贴/拖到下面。</p>
+
+  <div class="card">
+    <div id="drop">
+      把便签采集到的 JSON <strong>拖到这里</strong>，或
+      <label class="btn sm" style="cursor:pointer">选择文件<input type="file" id="file" accept=".json,.txt" class="hidden" /></label>
+      或粘贴到下面
+    </div>
+    <div class="row" style="margin-top:12px">
+      <textarea id="paste" rows="3" placeholder='粘贴便签输出的 JSON，例如 {"url":"https://x.com","localStorage":{"access_token":"..."},"cookie":"a=1; b=2"}'></textarea>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn primary" id="btnParse">解析并整理</button>
+      <button class="btn" id="btnSample">载入示例数据</button>
+      <button class="btn" id="btnClear">清空</button>
+      <span class="muted" id="parseMsg"></span>
+    </div>
+  </div>
+
+  <div id="result" class="hidden">
+    <div class="card">
+      <div class="stat" id="stats"></div>
+      <div id="pageInfo" class="muted" style="margin-bottom:12px"></div>
+      <h3 style="font-size:15px;margin:0 0 8px">登录凭据（已按类型 / 有效期智能归类）</h3>
+      <div style="overflow:auto;max-height:420px">
+        <table id="tokenTable">
+          <thead><tr><th>类型</th><th>来源</th><th>键 / 路径</th><th>有效期</th><th>值</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:15px;margin:0 0 10px">导出</h3>
+      <div class="row" style="margin-bottom:10px">
+        <label class="chk"><input type="checkbox" id="mask" /> 脱敏 token（分享给他人时勾选）</label>
+        <label class="chk"><input type="checkbox" id="onlyTokens" /> 仅导出 token 相关项</label>
+      </div>
+      <div class="row" id="exportBtns" style="margin-bottom:12px"></div>
+      <div class="muted" id="exportHint"></div>
+      <pre id="preview" style="margin-top:10px"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 配套工具 -->
+<section>
+  <h2><span class="n">3</span>配套工具 · 插件版 / CDP 脚本版</h2>
+  <p class="sub">便签脚本只能读「当前页」。需要<strong>扫全部标签页、拿 HttpOnly Cookie、导出加密包、跨环境迁移</strong>时，用配套的 Chrome 插件或 CDP 脚本。</p>
+  <div class="card">
+    <div class="row">
+      <a class="btn primary" href="downloads/sessionharvest-extension.zip" download>⬇ 下载 Chrome 插件版（.zip）</a>
+      <a class="btn" href="downloads/sessionharvest-toolkit.zip" download>⬇ 下载全套工具包（插件 + CDP + vendor）</a>
+    </div>
+    <div class="muted" style="margin-top:10px">
+      插件安装：解压 → <code>chrome://extensions</code> 打开开发者模式 → 「加载已解压的扩展程序」→ 选 <code>extension/</code> 目录。<br />
+      CDP 用法：<code>node --experimental-websocket cdp/dump.mjs &lt;debugPort|wsUrl&gt; [--capture 30] [--reload]</code>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 生成器 -->
+<section>
+  <h2><span class="n">4</span>自定义便签生成器</h2>
+  <p class="sub">按需定制采集内容与输出方式，实时生成代码，一键复制或拖到书签栏。</p>
+
+  <div class="card">
+    <div class="grid">
+      <div>
+        <h3 style="font-size:14px;margin:0 0 8px">采集内容</h3>
+        <div class="row" style="flex-direction:column;align-items:flex-start;gap:8px">
+          <label class="chk"><input type="checkbox" id="gStorage" checked /> localStorage / sessionStorage</label>
+          <label class="chk"><input type="checkbox" id="gCookie" checked /> Cookie（含 document.cookie）</label>
+          <label class="chk"><input type="checkbox" id="gIdb" checked /> IndexedDB</label>
+          <label class="chk"><input type="checkbox" id="gEnv" checked /> 环境指纹（UA / 时区 / 分辨率）</label>
+        </div>
+      </div>
+      <div>
+        <h3 style="font-size:14px;margin:0 0 8px">输出方式</h3>
+        <div class="row" style="flex-direction:column;align-items:flex-start;gap:8px">
+          <label class="chk"><input type="radio" name="gOut" value="panel" checked /> 浮层面板（可下载多种格式）</label>
+          <label class="chk"><input type="radio" name="gOut" value="copy" /> 仅复制 token 到剪贴板</label>
+          <label class="chk"><input type="radio" name="gOut" value="send" /> 直接发送到本页收集台</label>
+        </div>
+        <div style="margin-top:10px">
+          <label class="chk"><input type="checkbox" id="gMask" /> 生成时自动脱敏</label>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px;align-items:flex-start">
+      <a class="btn violet drag grow" id="gLink" href="#">⬇ 拖我到书签栏（自定义）</a>
+      <button class="btn" id="gCopy">复制代码</button>
+      <button class="btn" id="gDownload">下载 .js</button>
+    </div>
+    <pre id="gPreview" style="margin-top:12px"></pre>
+  </div>
+</section>
+
+<!-- ============================================================ 说明 -->
+<section>
+  <h2><span class="n">5</span>能力边界与常见问题</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>能力</th><th>便签脚本</th><th>配套插件 / CDP</th></tr></thead>
+      <tbody>
+        <tr><td>当前页 localStorage / sessionStorage / cookie</td><td>✔</td><td>✔</td></tr>
+        <tr><td>IndexedDB（很多 B 端站点把 token 存这）</td><td>✔（完整采集形态）</td><td>✔</td></tr>
+        <tr><td>其它标签页的内容</td><td>✘ 跨源，网页脚本拿不到</td><td>✔ 插件 / CDP</td></tr>
+        <tr><td>HttpOnly Cookie</td><td>✘</td><td>✔ 插件 cookies API / CDP</td></tr>
+        <tr><td>浏览器自动附加的 Cookie 请求头</td><td>✘ 网络层加的，页面 JS 看不到</td><td>✔ CDP Network 域</td></tr>
+        <tr><td>网络请求体 / 响应体、控制台日志（= F12）</td><td>⚠ 仅 fetch/XHR 钩子能看请求</td><td>✔ CDP</td></tr>
+        <tr><td>通行密钥 / WebAuthn / 硬件凭据</td><td>✘ 任何工具都搬不走</td><td>✘</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3 style="font-size:15px;margin:0 0 8px">无缝复用登录态的三种落地方式</h3>
+    <div class="row"><button class="btn sm" data-snippet="pw">复制 Playwright 代码</button>
+      <button class="btn sm" data-snippet="node">复制 Node(fetch) 代码</button>
+      <button class="btn sm" data-snippet="py">复制 Python(requests) 代码</button></div>
+    <pre id="snippet" style="margin-top:10px"></pre>
+  </div>
+
+  <div class="notice">
+    ⚠️ <strong>合规与安全</strong>：采集到的内容等同于账号密码。请只用于<strong>你自己拥有或已获授权</strong>的站点与账号；
+    导出的 <code>cookies.txt</code> / <code>storageState</code> / <code>tokens.txt</code> 不要提交到公开仓库、贴进聊天记录或写进 CI 日志。
+    迁移登录态时，请保持目标环境的 <strong>UA / 时区 / 分辨率 / 代理 IP</strong> 与源环境一致，否则很多站点会判定异常并要求重新登录。
+  </div>
+</section>
+
+<footer>
+  <p>SessionHarvest · 纯前端实现，无后端、无追踪、无遥测。所有解析与导出都在你的浏览器本地完成。</p>
+  <p>配套：Chrome 插件版（可扫所有标签页 + HttpOnly + IndexedDB + 导出加密包）、CDP 脚本版（等价 F12 + 跨环境迁移）。</p>
+</footer>
+
+</div>
+
+<script src="assets/formats.js"></script>
+<script src="bookmarklets/full.js"></script>
+<script src="bookmarklets/peek.js"></script>
+<script src="bookmarklets/copy.js"></script>
+<script src="bookmarklets/curl.js"></script>
+<script src="assets/collector.js"></script>
+<script>
+/* 收集台候选：当前站点优先，其次是构建时登记的备用站点。
+   便签「发送到收集台」会按顺序尝试，谁先应答 sh-ack 就用谁。 */
+window.SH_COLLECTOR_FALLBACKS = (window.BM_FULL_COLLECTORS || []).slice();
+</script>
+<script src="assets/generator.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "SessionHarvest · 登录态采集与迁移",
+  "version": "2.0.0",
+  "description": "采集任意站点的登录凭据（Cookie/HttpOnly、localStorage、sessionStorage、IndexedDB、CacheStorage、ServiceWorker、Authorization 头），导出为 Playwright storageState / cookies.txt / cURL / 加密迁移包，并可一键恢复到其它环境。",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "cookies",
+    "storage",
+    "downloads",
+    "webRequest"
+  ],
+  "optional_permissions": [
+    "debugger"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "SessionHarvest"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "打开 SessionHarvest"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+/* 便签变体 · COPY —— 一键把 token 复制到剪贴板（不弹面板）
+ * 用法：拖到书签栏 → 点一下 → 剪贴板里就是「键 = 值」的换行列表。
+ * 适合：直接粘到记事本 / 发给自己 / 喂给脚本。
+ */
+window.BM_COPY_NAME = 'COPY · 复制 Token';
+window.BM_COPY_CODE =
+  "javascript:(function(){var NL=String.fromCharCode(10);var K=/token|jwt|auth|credential|secret|apikey|sessionid|sid$/i;var J=/^[A-Za-z0-9_-]{8,}[.][A-Za-z0-9_-]{8,}[.][A-Za-z0-9_-]{4,}$/;function g(s){var o={};try{var L=s.length;for(var i=0;i!==L;i++){var k=s.key(i);o[k]=s.getItem(k)}}catch(e){}return o}function w(o,p){var r=[];for(var k in o){if(!Object.prototype.hasOwnProperty.call(o,k))continue;var v=o[k];var q=p?p+'.'+k:k;if(typeof v==='string'){if(K.test(k)||J.test(v))r.push(q+' = '+v)}else{if(v!=null){if(typeof v==='object')r=r.concat(w(v,q))}}}return r}var a=[].concat(w(g(localStorage),'LS'),w(g(sessionStorage),'SS'),w({c:document.cookie},'CK'));var t=a.length?a.join(NL):'(没有找到 token)';var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','readonly');ta.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,t.length);var ok=false;try{ok=document.execCommand('copy')}catch(e){}document.body.removeChild(ta);console.log('[COPY] '+(ok?'已复制':'复制失败，请手动从 Console 取'))+NL+t;var old=document.querySelector('[data-tk-box]');if(old)old.remove();var box=document.createElement('div');box.setAttribute('data-tk-box','1');box.style.cssText='position:fixed;z-index:2147483647;bottom:14px;right:14px;max-width:90vw;background:rgba(2,6,23,.95);color:rgb(226,232,240);padding:10px 14px;border-radius:10px;font:12px/1.6 monospace';box.textContent=(ok?'已复制 ':'复制失败，详见 Console ')+a.length+' 项疑似 token';document.body.appendChild(box)})()";
+window.BM_NAME = window.BM_COPY_NAME;
+window.BM_CODE = window.BM_COPY_CODE;
