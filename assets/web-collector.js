@@ -409,7 +409,7 @@
         var parts = [
           ['① 轻量版（推荐，约 300 字节）', ins.light, '需要目标页允许加载外部脚本；被 CSP 拦截时请用自包含版'],
           ['② 自包含版（不依赖外部脚本）', ins.selfContained, '指令较长（' + ins.bodyBytes + ' 字节），目标页 CSP 拦截外部脚本时用这个'],
-          ['③ 控制台版（只在目标页打印，不联网）', ins.console, '粘贴到目标页 F12 控制台执行，结果打印在控制台'],
+          ['③ 控制台版（只在目标页打印，不联网）', ins.console, '粘贴到目标页 F12 控制台执行，结果打印在控制台（首次粘贴需先手动输入 allow pasting）'],
         ];
         box.innerHTML = parts.map(function (p, i) {
           return '<div class="card" style="margin:10px 0"><h4 style="margin:0 0 6px;font-size:14px">' + esc(p[0]) + '</h4>' +
