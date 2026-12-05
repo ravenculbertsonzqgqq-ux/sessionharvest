@@ -26,7 +26,8 @@
     "test:floating:race": "node test/floating-race.mjs",
     "test:floating:dup": "node test/floating-dup.mjs",
     "test:web": "node test/web-collector.test.mjs",
-    "test:limits": "node test/probe-browser-limits.mjs && node test/probe-dom-access.mjs"
+    "test:limits": "node test/probe-browser-limits.mjs && node test/probe-dom-access.mjs",
+    "test:web:live": "node test/web-collector-live.test.mjs https://ravenculbertsonzqgqq-ux.github.io/sessionharvest/"
   },
   "license": "MIT",
   "devDependencies": {

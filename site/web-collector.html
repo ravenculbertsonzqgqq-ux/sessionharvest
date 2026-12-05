@@ -102,7 +102,7 @@
     <div class="muted" style="line-height:2">
       <strong>1.</strong> 切到<b>已经登录成功</b>的那个目标标签页。<br />
       <strong>2.</strong> 点地址栏，<strong>先手动键入 <code>javascript:</code> 这 10 个字符</strong>，再把指令的剩余部分粘贴进去，回车。<br />
-      <span class="muted">（Chrome 出于安全会<b>在粘贴时把 <code>javascript:</code> 前缀抹掉</b>，所以前缀必须手打；或直接用下面的「控制台版」。）</span><br />
+      <span class="muted">（Chrome 地址栏<b>可能</b>在粘贴时把 <code>javascript:</code> 前缀抹掉（安全策略）→ 最稳的做法是<b>手动键入前缀</b>再粘贴其余部分，或直接用下面的「控制台版」。）</span><br />
       <strong>3.</strong> 指令执行后会<b>自动弹出一个采集台标签页</b>（<code>window.open</code>），结果就在本页的「采集结果」区；
       若浏览器拦了弹窗，会退化为<b>当前标签页直接跳转</b>到采集台。<br />
       <strong>4.</strong> 拿到结果后可以导出 <code>storageState</code> / <code>cookies.txt</code> / <code>tokens.txt</code> 等格式。

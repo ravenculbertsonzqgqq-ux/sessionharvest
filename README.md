@@ -179,7 +179,8 @@ site/assets/harvest-inline.js    目标页内联采集器（可内联进 javascr
 
 ### 路线 B 的执行要点（都是实测踩出来的）
 
-* Chrome 粘贴到地址栏会**把 `javascript:` 前缀抹掉** → 前缀必须**手动键入**，再粘贴剩余部分。
+* Chrome 地址栏粘贴时**可能**把 `javascript:` 前缀抹掉（安全策略）→ 最稳的做法是**手动键入前缀**再粘贴剩余部分，
+  或用「控制台版」（首次在控制台粘贴需要先手动输入一次 `allow pasting`）。
 * 采集结果靠 **URL 片段**回传（`#d=<base64>`），静态站点也能收，**不需要任何后端**；
   页面渲染后会把片段从地址栏清掉（避免密钥留在地址栏/历史里），结果缓存在 `sessionStorage`，刷新不丢。
 * 目标页若有 `Content-Security-Policy: script-src 'self'`：**轻量版**（外部脚本）会被拦，
