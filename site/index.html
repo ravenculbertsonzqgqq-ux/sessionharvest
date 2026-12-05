@@ -78,6 +78,23 @@
     </div>
   </div>
 
+  <div class="card" style="border-color:rgba(245,158,11,.4)">
+    <h3 style="font-size:15px;margin:0 0 10px">装完却看不到悬浮球？</h3>
+    <div class="muted" style="line-height:1.9">
+      <strong>① 装之前就开着的标签页没有球。</strong>
+      浏览器的内容脚本只在<strong>页面加载时</strong>注入 —— 装扩展之前就打开的那些标签页不会自动有球。
+      <strong>刷新一下那些页面</strong>就有了；插件版也会在安装/更新时自动给已打开的标签页补注入，
+      实在没有就点插件图标 → 「给当前所有标签页补注入悬浮球」。<br />
+      <strong>② 受限页面装不了。</strong>
+      <code>chrome://</code> 开头、Chrome 应用商店、<code>file://</code> 本地文件、扩展页 —— 这些页面浏览器禁止注入，
+      任何工具都装不进去（不是本工具的问题）。<br />
+      <strong>③ 确认扩展已启用。</strong>
+      点浏览器工具栏的拼图图标 → 确认 SessionHarvest 已打开、且在当前页面是「允许」。<br />
+      <strong>④ 球被隐藏过。</strong>
+      点开球的面板 → 「隐藏球」会记住这个选择。清掉浏览器的站点数据即可恢复默认显示。
+    </div>
+  </div>
+
   <div class="notice">
     ⚠️ 悬浮球在<strong>每个页面</strong>都会出现，包括没有登录的站点。采集内容只在你点击「完整采集」时才会读取，
     全部在本地完成；请只用于<strong>你自己拥有或已获授权</strong>的站点与账号。

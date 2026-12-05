@@ -100,6 +100,24 @@ site/build-userscript.mjs            ← 用户脚本构建脚本（勿手改产
   Violentmonkey / Greasemonkey → 新建脚本 → 粘贴 → 保存。Firefox、Safari、Edge、
   国产浏览器等**非 Chromium** 环境用这个。
 
+### 「装完看不到悬浮球」的四类原因
+
+| 现象 | 原因 | 怎么办 |
+|---|---|---|
+| **装之前就开着的标签页没有球** | 浏览器的内容脚本只在**页面加载时**注入；装扩展前开着的标签页不会自动有 | 刷新那些页面即可。插件版在 `onInstalled`/`onStartup` 时会**自动补注入**到所有已打开的 http(s) 标签页；也可点插件图标 →「给当前所有标签页补注入悬浮球」 |
+| `chrome://`、应用商店、`file://`、扩展页没有球 | 这些是浏览器**受限页面**，禁止任何扩展注入 | 换个普通网页看。**这是浏览器的限制，任何工具都做不到** |
+| 工具栏找不到扩展 | 默认装的是「未固定」状态 | 点拼图图标 → 找到 SessionHarvest → 固定；或点它打开面板，顶部有「悬浮球坞」卡片与补注入按钮 |
+| 球之前被隐藏过 | 面板里「隐藏球」会记住选择 | 清掉该站点的浏览器数据即可恢复默认显示 |
+
+### 可见性验证（不只看 DOM 存在）
+
+「页面上有 `host` 元素」**不等于**用户看得见。测试里因此逐项验证：
+计算样式（display/visibility/opacity）、绘制几何（`getBoundingClientRect` 有面积且在视口内）、
+**命中测试**（`document.elementFromPoint(球中心)` 命中的就是球 → 没被页面元素挡住）、
+以及**真实鼠标点击**（Playwright 用 `mouse.click` 点球，看面板是否真的打开）。
+
+对应测试：`test/floating-visibility.mjs`（4 种页面：浅色/深色/滚动/嵌套 iframe）。
+
 ### 设计要点（踩过的坑）
 
 * **内核必须跑在扩展的隔离世界里**。早期版本把内核 `<script src>` 注入到**页面主世界**，
@@ -113,6 +131,12 @@ site/build-userscript.mjs            ← 用户脚本构建脚本（勿手改产
   “Receiving end does not exist”。测试里改为直接读 `chrome.storage.session`。
 * 用户脚本由 `site/build-userscript.mjs` 从共享内核生成，**不要手改产物**，
   否则两份代码会分叉。
+* **`mount()` 必须防并发**。`mount()` 里有 `await storeGet()`，两次并发调用会双双通过
+  `isMounted()` 检查，然后**各建一个 host** —— 页面上出现两个球。
+  内容脚本自动注入 + 后台补注入同时发生就会踩到。现在用 `mounting` Promise 串行化，
+  并在创建 host 前清理同 id 的残留节点（DOM 级兜底，跨世界也生效）。
+  ⚠️ 查重复球要用 `querySelectorAll('#id')` 而不是 `getElementById` ——
+  后者只返回第一个重复 id 的元素，会**掩盖**「其实有两个球」的问题。
 * **Cookie 判定规则必须与收集台一致**。悬浮球的 `COOKIE_KEY_RE` 与站点
   `site/assets/formats.js` 的 `COOKIE_KEY` 是同一套正则 —— 否则悬浮球徽标显示
   6、收集台却列出 8，用户会怀疑数据丢了。测试里有交叉校验防止两边改岔。
@@ -340,8 +364,12 @@ npm test              # = cdp + bookmarklet + extension + floating + roundtrip +
 npm run test:cdp
 npm run test:bookmarklet
 npm run test:extension
-npm run test:floating  # 悬浮球坞端到端（多标签自动出现 / 采集 / 拖动 / 工具栏徽标 / 用户脚本）
-npm run test:floating:live  # 线上悬浮球验收（下载线上插件包与用户脚本后真机验证）
+npm run test:floating  # 悬浮球坞端到端（多标签自动出现 / 采集 / 拖动 / 工具栏徽标 / 用户脚本 / 可见性）
+npm run test:floating:visibility  # 可见性深检：渲染 / 视口 / 命中测试 / 真实鼠标点击
+npm run test:floating:inject  # 补注入（装前就开着的标签页）+ 扩展图标
+npm run test:floating:race  # 并发挂载不得产生重复球
+npm run test:floating:dup    # 重复注入不得产生第二个球 / 主世界污染
+npm run test:floating:live   # 线上悬浮球验收（下载线上插件包与用户脚本后真机验证）
 npm run test:roundtrip
 npm run test:site     # 网页版本地端到端（起静态服务 + fixture 站点）
 npm run test:live     # 网页版线上验收（node test/live.test.mjs https://sessionharvest.surge.sh/）
@@ -354,10 +382,16 @@ npm run build:userscript  # 由共享内核重新生成用户脚本
 * **插件 v2**：IndexedDB 采集（含库内 token 识别）、跨 iframe storage、环境指纹、Playwright state、Netscape cookies.txt、ZIP 魔数校验、AES 加密往返、脱敏、cURL 生成、恢复写入
 * **便签 4 形态**：面板出现、token 命中、cURL 含 Authorization 与请求体
 * **迁移闭环**：A 环境登录 → 导出 → B 环境（全新、未登录）导入 → **HttpOnly session cookie 值完全一致**、localStorage token 恢复、IndexedDB 进包
-* **悬浮球坞**（21 项，真实 Chromium）：两个标签页**自动**出现悬浮球、徽标计数与高亮、点开面板、
+* **悬浮球坞**（26 项，真实 Chromium）：两个标签页**自动**出现悬浮球、徽标计数与高亮、点开面板、
   完整采集拿到 IndexedDB/token、**扩展补齐 HttpOnly Cookie**（含 `httpOnly` 标记）、
   采集结果经后台消息通道取回、拖动换位且位置持久化、工具栏徽标与标题同步、
-  用户脚本版（非 Chromium 路线）自动注入并采到 IndexedDB 与 token
+  用户脚本版（非 Chromium 路线）自动注入并采到 IndexedDB 与 token，
+  外加**真实可见性**（渲染出来 / 在视口内 / 命中测试没被遮挡 / 页面只有 1 个球 / 主世界未被污染）
+* **悬浮球可见性**（4 种页面：浅色长页 / 深色页 / 滚动页 / 嵌套 iframe）：
+  计算样式、绘制几何、`elementFromPoint` 命中测试、**真实鼠标点击**开面板并完成采集
+* **悬浮球补注入**（9 项）：模拟「装扩展前就开着的标签页」，`INJECT_BALL_ALL` 后球立刻出现；
+  重复补注入不产生重复球；受限页面不抛错；扩展图标已配置、文件存在且可被扩展读取
+* **悬浮球并发**（3 项）：4 标签页 × 3 次并发补注入，每页仍恰好 1 个球且可正常采集
 * **网页版本地**（15 项）：无 JS 报错、4 便签就绪、**悬浮球坞章节与插件/用户脚本入口齐全、
   用户脚本可下载且内容正确**、生成器产物 URL 安全且可执行、收集台统计与智能归类、
   导出下载、便签面板与 IndexedDB/token 采集、跨页投递到收集台
@@ -399,10 +433,11 @@ cloud-browser-token-kit/
 ├── package.json
 ├── extension/                   ← 通用 MV3 插件（可直接"加载已解压"）
 │   ├── manifest.json
-│   ├── background.js            ← 采集 / 抓包 / 恢复 / 悬浮球回传
+│   ├── background.js            ← 采集 / 抓包 / 恢复 / 悬浮球回传 / 补注入
 │   ├── exporter.js
 │   ├── popup.html
 │   ├── popup.js
+│   ├── icons/icon{16,32,48,128}.png  ← 扩展图标（工具栏认得出）
 │   └── content/
 │       ├── floating-ball.js     ← 悬浮球共享内核（插件 / 用户脚本 / 便签共用）
 │       └── floating.js          ← MV3 内容脚本包装器（隔离世界内挂载内核）
@@ -420,7 +455,11 @@ cloud-browser-token-kit/
 └── test/                        ← 端到端自测（本地 fixture 站点）
     ├── fixture.mjs  helpers.mjs
     ├── run.mjs  ext.test.mjs  bookmarklet.test.mjs  roundtrip.mjs
-    ├── floating.test.mjs        ← 悬浮球坞端到端（多标签 / HttpOnly / 拖动 / 徽标）
+    ├── floating.test.mjs        ← 悬浮球坞端到端（多标签 / HttpOnly / 拖动 / 徽标 / 可见性）
+    ├── floating-visibility.mjs  ← 可见性深检（渲染 / 视口 / 命中测试 / 真实鼠标点击）
+    ├── floating-inject.mjs      ← 补注入（装前就开着的标签页）+ 图标
+    ├── floating-race.mjs        ← 并发挂载防重复球
+    ├── floating-dup.mjs         ← 重复注入 / 主世界污染
     ├── floating-live.test.mjs   ← 线上悬浮球验收（用线上下载的插件包与用户脚本实跑）
     └── live.test.mjs            ← 线上站点验收
 ```

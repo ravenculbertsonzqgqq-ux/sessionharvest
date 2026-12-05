@@ -191,5 +191,36 @@ $('restore').onclick = async () => {
   }
 };
 
+/* ------------------------------------------------------------ 悬浮球坞 */
+function setBallStatus(text, cls = '') {
+  const el = $('ballStatus');
+  el.textContent = text;
+  el.className = cls;
+}
+
+async function checkBall() {
+  try {
+    const tabs = await chrome.tabs.query({});
+    const httpTabs = tabs.filter((t) => /^https?:\/\//i.test(t.url || ''));
+    const restricted = tabs.length - httpTabs.length;
+    setBallStatus(
+      `共 ${tabs.length} 个标签页，其中 ${httpTabs.length} 个是 http(s)（可注入），` +
+      `${restricted} 个受限页面（chrome:// 、应用商店、file:// 等无法注入）。`,
+    );
+  } catch (e) {
+    setBallStatus('检查失败: ' + e.message, 'err');
+  }
+}
+
+$('injectBall').onclick = async () => {
+  setBallStatus('正在补注入…');
+  try {
+    const res = await msg({ type: 'INJECT_BALL_ALL' });
+    setBallStatus(`已为 ${res.injected} 个标签页补注入悬浮球。若仍看不到，请刷新页面。`, 'ok');
+  } catch (e) {
+    setBallStatus('补注入失败: ' + e.message, 'err');
+  }
+};
+
 /* 打开即扫当前页 */
-window.addEventListener('load', () => scan('current'));
+window.addEventListener('load', () => { scan('current'); checkBall(); });

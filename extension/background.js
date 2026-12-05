@@ -82,6 +82,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           sendResponse({ ok: true, result });
           break;
         }
+        /* 悬浮球：手动给所有已打开的标签页补注入 */
+        case 'INJECT_BALL_ALL': {
+          const n = await injectBallIntoAllTabs();
+          sendResponse({ ok: true, injected: n });
+          break;
+        }
+        /* 悬浮球：给某个标签页补注入 */
+        case 'INJECT_BALL': {
+          const tabId = msg.payload && msg.payload.tabId;
+          const ok = tabId != null ? await injectBallIntoTab(tabId) : false;
+          sendResponse({ ok });
+          break;
+        }
         case 'CAPTURE_START': {
           if (typeof chrome.debugger === 'undefined') throw new Error('debugger 权限未授权');
           await attachDebugger(msg.tabId);
@@ -403,6 +416,51 @@ if (typeof chrome.debugger !== 'undefined') {
     console.error('[SessionHarvest] debugger 监听注册失败:', e && e.message);
   }
 }
+
+/* ======================================================================
+ * 3.5) 悬浮球：给「已经打开」的标签页补注入
+ * -------------------------------------------------------------------------
+ * 内容脚本只在**页面加载时**注入。用户装完扩展后，浏览器里早就开着的
+ * 那些标签页不会自动有球 —— 这是「装了却看不到悬浮球」最常见的原因。
+ * 这里在安装/更新/启动时主动给所有 http(s) 标签页补一次注入。
+ * ==================================================================== */
+const BALL_FILES = ['content/floating-ball.js', 'content/floating.js'];
+
+async function injectBallIntoTab(tabId) {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: BALL_FILES });
+    return true;
+  } catch (e) {
+    /* 受限页面（chrome://、应用商店、file:// 等）注入不了，忽略 */
+    return false;
+  }
+}
+
+async function injectBallIntoAllTabs() {
+  let ok = 0;
+  try {
+    const tabs = await chrome.tabs.query({});
+    for (const t of tabs) {
+      if (t.id == null) continue;
+      if (!/^https?:\/\//i.test(t.url || '')) continue;
+      if (await injectBallIntoTab(t.id)) ok++;
+    }
+  } catch (e) { /* ignore */ }
+  return ok;
+}
+
+try {
+  chrome.runtime.onInstalled.addListener(async (details) => {
+    const n = await injectBallIntoAllTabs();
+    console.log('[SessionHarvest] 安装/更新完成，已为', n, '个已打开的标签页补注入悬浮球');
+  });
+} catch (e) { /* ignore */ }
+
+try {
+  chrome.runtime.onStartup.addListener(async () => {
+    await injectBallIntoAllTabs();
+  });
+} catch (e) { /* ignore */ }
 
 /* ======================================================================
  * 4) 扫描

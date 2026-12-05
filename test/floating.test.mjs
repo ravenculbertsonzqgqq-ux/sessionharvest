@@ -43,20 +43,44 @@ await sleep(3500);
 /* 悬浮球 DOM 在页面里（Shadow DOM 为 open，主世界可读结构） */
 async function ballInfo(page) {
   return page.evaluate(() => {
-    const host = document.getElementById('__sh_floating_ball_host__');
-    if (!host || !host.shadowRoot) return { exists: false };
+    /* ⚠️ 用 querySelectorAll 而不是 getElementById：
+       后者只返回第一个重复 id 的元素，会掩盖「页面上其实有两个球」的问题。 */
+    const hosts = document.querySelectorAll('#__sh_floating_ball_host__');
+    const host = hosts[0];
+    if (!host || !host.shadowRoot) return { exists: false, hostCount: hosts.length };
     const q = (s) => host.shadowRoot.querySelector(s);
     const ball = q('[data-sh-ball]');
     const badge = q('[data-sh-badge]');
     const r = ball ? ball.getBoundingClientRect() : { left: 0, top: 0 };
+    const cs = ball ? getComputedStyle(ball) : null;
+
+    /* 命中测试：球中心那个点最顶层是不是它（有没有被页面元素挡住） */
+    let hitIsBall = false;
+    try {
+      const el = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
+      hitIsBall = !!(el && (el === host || el.id === '__sh_floating_ball_host__'));
+    } catch (e) { /* ignore */ }
+
     return {
       exists: true,
+      hostCount: hosts.length,
       badge: badge ? badge.textContent : null,
       badgeVisible: badge ? !badge.classList.contains('zero') : false,
       hit: ball ? ball.classList.contains('hit') : false,
       panelHidden: q('[data-sh-panel]') ? q('[data-sh-panel]').hidden : null,
       left: Math.round(r.left),
       top: Math.round(r.top),
+      /* 真实可见性：不能只是 DOM 里存在 */
+      width: Math.round(r.width),
+      height: Math.round(r.height),
+      display: cs ? cs.display : null,
+      visibility: cs ? cs.visibility : null,
+      opacity: cs ? cs.opacity : null,
+      painted: !!(cs && cs.display !== 'none' && cs.visibility === 'visible' && Number(cs.opacity) > 0
+        && r.width > 10 && r.height > 10),
+      inViewport: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1,
+      hitIsBall,
+      mainWorldClean: typeof window.SessionHarvestBall === 'undefined',
     };
   });
 }
@@ -216,6 +240,11 @@ await ctx2.close();
 const checks = {
   '插件版：标签页A 自动出现悬浮球': info1.exists,
   '插件版：标签页B 自动出现悬浮球': info2.exists,
+  '页面上只有 1 个球（无重复）': info1.hostCount === 1 && info2.hostCount === 1,
+  '球真实渲染出来（可见+有面积+在视口内）':
+    info1.painted === true && info1.inViewport === true && info2.painted === true,
+  '球没被页面元素遮挡（命中测试）': info1.hitIsBall === true,
+  '页面主世界未被污染': info1.mainWorldClean === true,
   '徽标显示凭据数量': Number(info1.badge) >= 3 && info1.badgeVisible,
   '识别到凭据时球体高亮': info1.hit === true,
   '点击球可展开面板': panelOpen,

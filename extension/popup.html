@@ -30,7 +30,20 @@
 </style>
 </head>
 <body>
-<h1>SessionHarvest <small>登录态采集与迁移 · v2.0</small></h1>
+<h1>SessionHarvest <small>登录态采集与迁移 · v2.1</small></h1>
+
+<div class="card">
+  <h2>0 · 悬浮球坞</h2>
+  <div class="row" style="margin-bottom:8px">
+    <button id="injectBall" class="primary">给当前所有标签页补注入悬浮球</button>
+  </div>
+  <div id="ballStatus">检查中…</div>
+  <div class="hint">
+    悬浮球应自动出现在<strong>每个 http(s) 标签页</strong>的右上角。看不到球时：<br />
+    ① 点上面的按钮给已打开的标签页补注入；② 刷新一下页面；<br />
+    ③ 确认地址栏不是 <code>chrome://</code>、应用商店、<code>file://</code> 这类受限页面（这些页面浏览器不允许注入）。
+  </div>
+</div>
 
 <div class="card">
   <h2>1 · 采集范围</h2>

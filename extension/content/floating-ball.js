@@ -358,6 +358,7 @@
 
   /* ------------------------------------------------------- 主体实现 */
   let state = null;   // { host, shadow, ball, panel, pos, data }
+  let mounting = null; // 正在进行的挂载 Promise —— 防并发重复挂载
 
   function isMounted() { return !!(state && state.host && state.host.isConnected); }
 
@@ -641,9 +642,29 @@
   async function mount(opts) {
     const o = opts || {};
     if (isMounted()) return state;
+    /* ⚠️ 并发保护：mount() 里有多处 await（读存储），两次并发调用会双双通过
+       上面的 isMounted() 检查，然后各建一个 host —— 页面上就会出现【两个球】。
+       内容脚本自动注入 + 后台补注入（onInstalled）同时发生就会踩到这个。
+       这里用 mounting Promise 串行化。 */
+    if (mounting) return mounting;
+    mounting = doMount(o).finally(() => { mounting = null; });
+    return mounting;
+  }
+
+  async function doMount(o) {
+    if (isMounted()) return state;
     if (o.force !== true) {
       const s = await storeGet(HIDDEN_KEY);
       if (s && s[HIDDEN_KEY]) return null;
+    }
+    /* 再查一次：等待期间可能已被别的路径挂上了 */
+    if (isMounted()) return state;
+
+    /* DOM 级兜底：同一页面可能存在**另一个世界**（例如主世界里的用户脚本，
+       或另一次注入）留下的 host。我们是后到的，直接接管它，避免页面上出现两个球。 */
+    const stale = document.getElementById(HOST_ID);
+    if (stale) {
+      try { stale.remove(); } catch (e) { /* ignore */ }
     }
 
     const host = document.createElement('div');
