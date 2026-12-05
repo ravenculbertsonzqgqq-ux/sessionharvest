@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# deploy-surge.sh —— 把 site/ 发布到 Surge.sh 静态托管
+# deploy-surge.sh —— 把站点发布到 Surge.sh 静态托管（备用站）
 # -----------------------------------------------------------------------------
 # 需要一个已验证邮箱的 Surge 账号：
 #   1) 先注册：  npx surge login
@@ -18,8 +18,7 @@ set -euo pipefail
 DOMAIN="${1:-sessionharvest.surge.sh}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-PUBLISH_DIR="$(mktemp -d)"
-trap 'rm -rf "$PUBLISH_DIR"' EXIT
+PUBLISH_DIR="${PUBLISH_DIR:-/tmp/sessionharvest-surge-publish}"
 
 if [[ -z "${SURGE_LOGIN:-}" || -z "${SURGE_TOKEN:-}" ]]; then
   echo "✗ 请先设置 SURGE_LOGIN 与 SURGE_TOKEN 环境变量"
@@ -28,19 +27,11 @@ if [[ -z "${SURGE_LOGIN:-}" || -z "${SURGE_TOKEN:-}" ]]; then
   exit 1
 fi
 
-echo "▶ 准备发布目录"
-cp -r "$ROOT/site/." "$PUBLISH_DIR/"
-mkdir -p "$PUBLISH_DIR/extension" "$PUBLISH_DIR/cdp" "$PUBLISH_DIR/vendor" "$PUBLISH_DIR/downloads"
-cp "$ROOT"/extension/* "$PUBLISH_DIR/extension/"
-cp "$ROOT"/cdp/*       "$PUBLISH_DIR/cdp/"
-cp "$ROOT"/vendor/*     "$PUBLISH_DIR/vendor/"
+echo "▶ 组装发布目录（便签候选：Surge 优先 + GitHub 兜底）"
+PUBLISH_DIR="$(bash "$SCRIPT_DIR/build-publish.sh" "$PUBLISH_DIR" | sed -n 's/^PUBLISH_DIR=//p' | tail -n 1)"
 
-echo "▶ 打包配套工具"
-( cd "$ROOT" && zip -qr "$PUBLISH_DIR/downloads/sessionharvest-extension.zip" extension )
-( cd "$ROOT" && zip -qr "$PUBLISH_DIR/downloads/sessionharvest-toolkit.zip" extension cdp vendor )
-
-echo "▶ 用便签构建脚本生成指向正式域名的产物"
-node "$ROOT/site/build-bookmarklets.mjs" \
+echo "▶ 用便签构建脚本生成以 ${DOMAIN} 为首选收集台的产物"
+node "$SCRIPT_DIR/build-bookmarklets.mjs" \
   --urls "https://${DOMAIN}/,https://ravenculbertsonzqgqq-ux.github.io/sessionharvest/" \
   --out "$PUBLISH_DIR/bookmarklets"
 
@@ -49,3 +40,4 @@ echo "▶ 发布到 ${DOMAIN}"
 
 echo ""
 echo "✅ 已发布: https://${DOMAIN}/"
+echo "※ 验收：node test/live.test.mjs https://${DOMAIN}/"
