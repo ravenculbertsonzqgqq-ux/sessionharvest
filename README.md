@@ -143,6 +143,73 @@ site/build-userscript.mjs            ← 用户脚本构建脚本（勿手改产
 
 ---
 
+## 0.6 ★ 无扩展网页采集台（没有书签 / 不能装任何东西的云电脑）
+
+**场景**：云电脑**不允许安装任何辅助组件**、也没有书签可用，但同一个浏览器里
+目标站点**已经是登录态**。这时「采集台」本身只能是一个**普通网页**。
+
+站点入口：`web-collector.html`（线上：`/sessionharvest/web-collector.html`）
+
+```
+site/web-collector.html          无扩展网页采集台（页面）
+site/assets/web-collector.js     三条路线的实现
+site/assets/harvest-inline.js    目标页内联采集器（可内联进 javascript: 指令）
+```
+
+### 三条实测可行的路线
+
+| 路线 | 用户要做的事 | 目标站要配合吗 | 能拿到什么 |
+|---|---|---|---|
+| **A · CORS 借道** | 填接口地址 → 点按钮（**零点击**） | 目标 API 需允许带凭据的 CORS | 响应体（很多后台直接返回 token）+ 会话已被带上的证明 |
+| **B · 目标页内自采集** | 在**目标标签页地址栏**执行一条 `javascript:` 指令（**一次**） | 不需要 | 该页 `localStorage` / `sessionStorage` / `IndexedDB` / **非 HttpOnly** Cookie |
+| **C · 登录态盲测** | 填一个探测地址 → 点按钮（**零点击**） | 不需要 | 只有「会话有效 / 无效」的**是/否**，拿不到 token |
+
+### 路线 A 的判定逻辑（自动区分三种情况）
+
+```
+带凭据可读        → 目标 API 允许 ACAO+ACAC，会话已随请求发出
+可读但无凭据      → 服务端允许 CORS 但没开 Access-Control-Allow-Credentials（或本页 origin 不在白名单）
+会话被拒(401/403) → 请求确实带上了凭据，只是会话过期/无效
+被浏览器拦截      → 没有任何可用 CORS 头，跨源读被同源策略挡下 → 只能改走路线 B
+```
+
+**跨站时的关键细节**：同站不同源（`a.corp.com` ↔ `b.corp.com`）时 `SameSite=Lax`
+的会话 Cookie **会**随请求带出；真正跨站时**只有 `SameSite=None` 的 Cookie 才会带**
+（实测：`Lax` 的不带、`None` 的带）。
+
+### 路线 B 的执行要点（都是实测踩出来的）
+
+* Chrome 粘贴到地址栏会**把 `javascript:` 前缀抹掉** → 前缀必须**手动键入**，再粘贴剩余部分。
+* 采集结果靠 **URL 片段**回传（`#d=<base64>`），静态站点也能收，**不需要任何后端**；
+  页面渲染后会把片段从地址栏清掉（避免密钥留在地址栏/历史里），结果缓存在 `sessionStorage`，刷新不丢。
+* 目标页若有 `Content-Security-Policy: script-src 'self'`：**轻量版**（外部脚本）会被拦，
+  **自包含版**（源码整段内联）仍然可用 —— 实测 Chrome 下 `javascript:` 指令本身**不受该 CSP 拦截**。
+* 指令源码会被浏览器折行（粘贴时换行变空格），采集器源码**体内不含任何注释**且语句全带分号，
+  折行后依然可执行（有自动化断言守着）。
+
+### 硬限制（**实测**确认，不是理论推断）
+
+| 目标 | 普通网页能不能拿到 | 实测依据 |
+|---|---|---|
+| 同源 cookie / localStorage / sessionStorage / IndexedDB | ✔ 能 | 页面脚本直接可读 |
+| **跨源** cookie / storage / IndexedDB | ✘ **不能** | 同源策略；iframe 读也会被 `SecurityError` 拦下 |
+| **同站**（同一可注册域）不同源的 iframe DOM | ✘ **不能**（同站≠同源） | `probe-dom-access.mjs` 6 组用例全部读不到 |
+| `document.domain` 放宽 | ✘ 实际不可用 | 目标页不同时 opt-in，父页面读子框架照样被拦 |
+| **HttpOnly Cookie** | ✘ **任何网页级代码都不能** | 同源 SW 的 `request.headers` 里**没有** cookie；`cookieStore.getAll()` 只返回非 HttpOnly，`allowHttpOnly:true` 也拿不到 |
+| Service Worker 读别的源的 Cookie | ✘ 不能 | SW 作用域仅限自身源 |
+| 目标 API 允许带凭据 CORS 时的响应体 | ✔ 能 | `fetch(credentials:'include')` 实测可读 |
+| 别的标签页里的数据 | ✘ 不能 | 只有扩展 / CDP 能 |
+
+> 结论一句话：**纯网页能拿到「目标 API 允许跨源读的那部分」+「目标页自己页面里可见的那部分」，
+> 拿不到「HttpOnly」与「别的源的任何数据」**。想要 HttpOnly，只能回到扩展 / CDP 那条线。
+
+### 自己复现这些结论
+
+```bash
+npm run test:limits   # 浏览器安全边界实测（22 条）+ 跨源 DOM 访问矩阵（6 组）
+npm run test:web      # 无扩展网页采集台端到端（47 项）
+```
+
 ## 0. 先分清四种「东西」
 
 | # | 是什么 | 典型形态 | 在哪 | 便签脚本能拿到吗 |
@@ -372,6 +439,8 @@ npm run test:floating:dup    # 重复注入不得产生第二个球 / 主世界�
 npm run test:floating:live   # 线上悬浮球验收（下载线上插件包与用户脚本后真机验证）
 npm run test:roundtrip
 npm run test:site     # 网页版本地端到端（起静态服务 + fixture 站点）
+npm run test:web      # 无扩展网页采集台端到端（CORS 借道 / 地址栏指令 / 盲测 / 导出）
+npm run test:limits   # 浏览器安全边界实测（跨源、HttpOnly、SW、document.domain、SameSite）
 npm run test:live     # 网页版线上验收（node test/live.test.mjs https://sessionharvest.surge.sh/）
 npm run build:userscript  # 由共享内核重新生成用户脚本
 ```
@@ -395,6 +464,17 @@ npm run build:userscript  # 由共享内核重新生成用户脚本
 * **网页版本地**（15 项）：无 JS 报错、4 便签就绪、**悬浮球坞章节与插件/用户脚本入口齐全、
   用户脚本可下载且内容正确**、生成器产物 URL 安全且可执行、收集台统计与智能归类、
   导出下载、便签面板与 IndexedDB/token 采集、跨页投递到收集台
+* **无扩展网页采集台**（47 项，真实 Chromium）：
+  路线 A 能读出带凭据的 CORS 响应（并确认 HttpOnly Cookie **确实随请求发出**、页面却读不到）、
+  无 CORS 被拦 / 无凭据可读 / 401 会话被拒 三种判定都正确、跨站时 Lax Cookie 不带；
+  路线 B 的**轻量版 / 自包含版 / 折行版**指令都能把目标页的 localStorage、sessionStorage、
+  IndexedDB 记录、非 HttpOnly Cookie 采回来并回传到采集台，**且确认拿不到 HttpOnly**，
+  目标页有 CSP 时轻量版失效而自包含版仍可用；路线 C 盲测能区分 200 与 401；
+  结果渲染、token 清单、6 种导出格式下载内容全部正确
+* **浏览器安全边界实测**（22 + 6 项）：跨源 iframe 读不到 cookie/storage、HttpOnly 不在页面上下文、
+  同源 SW 的 `request.headers` 里没有 cookie、`cookieStore` 只返回非 HttpOnly、
+  `document.domain` 放宽无效、同站≠同源、SameSite 决定 Cookie 带不带、
+  `javascript:` 可执行、跨源 `sendBeacon`/`no-cors POST` 可投递、`<img>` 盲测可区分 200/401
 * **网页版线上**（16 项，对着线上地址实跑）：上面全部 + 首页 200 + 收集台弹窗真实回传
   + 用户脚本与插件包可下载
 * **线上悬浮球**（19 项，**直接下载线上发布物**后真机跑）：线上插件包可下载/可解压/manifest 为 2.1.0、
@@ -412,6 +492,9 @@ site/index.html                 线上首页：安装便签 / 收集台 / 配套
 site/assets/formats.js          统一数据模型 + token/JWT 归类 + 有效期识别 + 7 种导出格式
 site/assets/collector.js        收集台：接收 / 解析 / 智能归类 / 多格式预览与下载
 site/assets/generator.js        自定义便签生成器（实时出码 + URL 安全校验）
+site/web-collector.html         无扩展网页采集台页面（CORS 借道 / 指令生成 / 盲测 / 边界表）
+site/assets/web-collector.js    网页采集台逻辑（三条路线 + 回传接收 + 渲染导出）
+site/assets/harvest-inline.js   目标页内联采集器（可内联进 javascript: 指令；体内无注释）
 site/assets/styles.css          深色响应式主题
 site/bookmarklets/src/*.js      4 个便签的源码模板
 site/bookmarklets/*.js          构建产物（勿手改）
@@ -461,6 +544,9 @@ cloud-browser-token-kit/
     ├── floating-race.mjs        ← 并发挂载防重复球
     ├── floating-dup.mjs         ← 重复注入 / 主世界污染
     ├── floating-live.test.mjs   ← 线上悬浮球验收（用线上下载的插件包与用户脚本实跑）
+    ├── web-collector.test.mjs   ← 无扩展网页采集台端到端（CORS 借道 / 地址栏指令 / 盲测 / 导出）
+    ├── probe-browser-limits.mjs ← 浏览器安全边界实测（22 条：跨源 / HttpOnly / SW / SameSite）
+    ├── probe-dom-access.mjs    ← 跨源 DOM 访问矩阵（6 组：同站≠同源 / document.domain）
     └── live.test.mjs            ← 线上站点验收
 ```
 

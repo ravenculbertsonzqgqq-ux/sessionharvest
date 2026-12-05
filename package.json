@@ -5,7 +5,7 @@
   "type": "module",
   "description": "云浏览器（比特/AdsPower/紫鸟…）取 Token 工具包：便签脚本 + Chrome 插件 + CDP 全量 F12",
   "scripts": {
-    "test": "node test/run.mjs && node test/bookmarklet.test.mjs && node test/ext.test.mjs && node test/floating.test.mjs && node test/floating-visibility.mjs && node test/floating-inject.mjs && node test/floating-race.mjs && node test/floating-dup.mjs && node test/roundtrip.mjs && node test/site.test.mjs",
+    "test": "node test/run.mjs && node test/bookmarklet.test.mjs && node test/ext.test.mjs && node test/floating.test.mjs && node test/floating-visibility.mjs && node test/floating-inject.mjs && node test/floating-race.mjs && node test/floating-dup.mjs && node test/roundtrip.mjs && node test/site.test.mjs && node test/web-collector.test.mjs",
     "test:cdp": "node test/run.mjs",
     "test:bookmarklet": "node test/bookmarklet.test.mjs",
     "test:extension": "node test/ext.test.mjs",
@@ -24,7 +24,9 @@
     "test:floating:visibility": "node test/floating-visibility.mjs",
     "test:floating:inject": "node test/floating-inject.mjs",
     "test:floating:race": "node test/floating-race.mjs",
-    "test:floating:dup": "node test/floating-dup.mjs"
+    "test:floating:dup": "node test/floating-dup.mjs",
+    "test:web": "node test/web-collector.test.mjs",
+    "test:limits": "node test/probe-browser-limits.mjs && node test/probe-dom-access.mjs"
   },
   "license": "MIT",
   "devDependencies": {

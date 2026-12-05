@@ -94,8 +94,30 @@ if (collector) {
   collectorRows = await collector.$$eval('#tokenTable tbody tr', (rs) => rs.length).catch(() => 0);
 }
 
+/* 4) 无扩展网页采集台（线上页面必须真的能用） */
+const wcUrl = new URL('web-collector.html', SITE).href;
+const wcResp = await page.goto(wcUrl, { waitUntil: 'domcontentloaded' });
+await sleep(1200);
+const wcState = await page.evaluate(async () => {
+  const out = { hasApi: !!window.SHWebCollector, text: document.body.innerText };
+  try {
+    const ins = await window.SHWebCollector.buildInstructions();
+    out.light = ins.light || '';
+    out.selfLen = (ins.selfContained || '').length;
+    out.ok = ins.ok;
+  } catch (e) { out.err = String(e); }
+  return out;
+});
+const harvesterResp = await page.request.get(new URL('assets/harvest-inline.js', SITE).href);
+const harvesterBody = await harvesterResp.text();
+console.log('  网页采集台 HTTP', wcResp.status(), '| 指令生成', wcState.ok, '| 轻量版', (wcState.light || '').length, '字符 | 自包含版', wcState.selfLen, '字符');
+
 const checks = {
   '线上首页 200': resp.status() === 200,
+  '线上网页采集台 200': wcResp.status() === 200,
+  '线上网页采集台三条路线齐全': /CORS 借道/.test(wcState.text) && /目标页内自采集/.test(wcState.text) && /登录态盲测/.test(wcState.text),
+  '线上网页采集台指令可生成': !!wcState.ok && wcState.light.startsWith('javascript:') && wcState.selfLen > 1000,
+  '线上内联采集器可下载': harvesterResp.status() === 200 && harvesterBody.includes('SessionHarvestInline'),
   '页面无 JS 报错': errors.length === 0,
   '4 个便签链接就绪': links.every((l) => l.href.startsWith('javascript:') && l.href.length > 500),
   '线上页面含悬浮球坞章节': ballLinks.hasSection,

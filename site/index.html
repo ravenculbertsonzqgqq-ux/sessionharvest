@@ -25,6 +25,23 @@
   </div>
 </header>
 
+<!-- ====================================================== 无扩展网页采集台 -->
+<section>
+  <div class="card" style="border-color:rgba(56,189,248,.45);background:linear-gradient(180deg,rgba(14,32,58,.96),rgba(12,22,40,.96))">
+    <h3 style="margin:0 0 6px;font-size:17px">🛰️ 云电脑<strong>没有书签、没有扩展、还不让装任何东西</strong>？</h3>
+    <p class="muted" style="line-height:1.9;margin:6px 0 12px">
+      还有一个纯网页版本：采集台本身只是一个<strong>普通网页</strong>，在你的<strong>同一个浏览器、同一份登录配置</strong>里，
+      通过 <strong>CORS 借道</strong>、<strong>目标页内 <code>javascript:</code> 指令</strong>、<strong>登录态盲测</strong> 三条路线
+      尽量把相邻页面的登录态取出来；每条路线<strong>都做过真实浏览器实测</strong>，
+      并且明确标出哪些是浏览器硬限制（HttpOnly Cookie、跨源 storage 等网页端<b>永远</b>拿不到）。
+    </p>
+    <div class="row">
+      <a class="btn primary" href="web-collector.html">🛰️ 打开无扩展网页采集台</a>
+      <span class="muted">纯静态页面 · 零安装 · 数据不出本机</span>
+    </div>
+  </div>
+</section>
+
 <!-- ============================================================ 悬浮球坞 -->
 <section>
   <h2><span class="n">1</span>悬浮球坞 · 每个标签页自动出现</h2>
@@ -257,6 +274,7 @@
         <tr><td>网络请求体 / 响应体、控制台日志（= F12）</td><td>✘</td><td>⚠ 仅 fetch/XHR 钩子能看请求</td><td>✔ CDP</td></tr>
         <tr><td>非 Chromium 浏览器可用</td><td>✔ 用户脚本版</td><td>✔</td><td>⚠ 插件仅 Chromium</td></tr>
         <tr><td>通行密钥 / WebAuthn / 硬件凭据</td><td>✘ 任何工具都搬不走</td><td>✘</td><td>✘</td></tr>
+        <tr><td><b>没有书签 / 不能装任何扩展</b>的环境</td><td>✘ 装不了</td><td>✘ 存不了书签</td><td>⚠ 用<a href="web-collector.html">无扩展网页采集台</a>：CORS 借道 + 目标页内 <code>javascript:</code> 指令 + 登录态盲测</td></tr>
       </tbody>
     </table>
   </div>
