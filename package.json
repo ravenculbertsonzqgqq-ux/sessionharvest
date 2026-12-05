@@ -1,11 +1,11 @@
 {
   "name": "cloud-browser-token-kit",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "云浏览器（比特/AdsPower/紫鸟…）取 Token 工具包：便签脚本 + Chrome 插件 + CDP 全量 F12",
   "scripts": {
-    "test": "node test/run.mjs && node test/bookmarklet.test.mjs && node test/ext.test.mjs && node test/roundtrip.mjs && node test/site.test.mjs",
+    "test": "node test/run.mjs && node test/bookmarklet.test.mjs && node test/ext.test.mjs && node test/floating.test.mjs && node test/roundtrip.mjs && node test/site.test.mjs",
     "test:cdp": "node test/run.mjs",
     "test:bookmarklet": "node test/bookmarklet.test.mjs",
     "test:extension": "node test/ext.test.mjs",
@@ -17,7 +17,9 @@
     "test:site": "node test/site.test.mjs",
     "test:live": "node test/live.test.mjs",
     "build:site": "node site/build-bookmarklets.mjs --urls https://ravenculbertsonzqgqq-ux.github.io/sessionharvest/,https://sessionharvest.surge.sh/ --out site/bookmarklets",
-    "deploy:pages": "bash site/deploy-github-pages.sh"
+    "deploy:pages": "bash site/deploy-github-pages.sh",
+    "test:floating": "node test/floating.test.mjs",
+    "build:userscript": "node site/build-userscript.mjs"
   },
   "license": "MIT",
   "devDependencies": {

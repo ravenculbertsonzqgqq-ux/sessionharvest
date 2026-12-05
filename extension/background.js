@@ -11,10 +11,13 @@ import { toCurl, bundleTokenIndex } from './exporter.js';
 const DEBUGGER_VERSION = '1.3';
 const CAPTURE_MAX = 500;
 
+/* 悬浮球采集结果缓存：tabId -> { at, url, payload }（仅内存，不落盘） */
+const floatResults = new Map();
+
 /* ======================================================================
  * 0) 消息路由 —— 必须放在最前面
  * ==================================================================== */
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     try {
       switch (msg?.type) {
@@ -24,6 +27,59 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         case 'SCAN': {
           const bundle = await doScan(msg.scope || 'current');
           sendResponse({ ok: true, bundle });
+          break;
+        }
+        /* 悬浮球：取当前页 Cookie（含 HttpOnly / partitioned） */
+        case 'GET_TAB_COOKIES': {
+          const url = msg.payload && msg.payload.url;
+          let cookies = [];
+          try { cookies = url ? await chrome.cookies.getAll({ url }) : []; } catch { cookies = []; }
+          sendResponse({ ok: true, cookies });
+          break;
+        }
+        /* 悬浮球：把本页凭据数量同步到工具栏徽标 */
+        case 'SET_TAB_BADGE': {
+          const n = Math.max(0, Number((msg.payload && msg.payload.count) || 0));
+          const tabId = sender.tab && sender.tab.id;
+          if (tabId != null) {
+            try {
+              await chrome.action.setBadgeText({ tabId, text: n ? String(n) : '' });
+              await chrome.action.setBadgeBackgroundColor({
+                tabId,
+                color: n > 3 ? '#dc2626' : n > 0 ? '#f59e0b' : '#64748b',
+              });
+              await chrome.action.setTitle({
+                tabId,
+                title: n ? `SessionHarvest · 本页 ${n} 处疑似凭据` : 'SessionHarvest · 本页未发现凭据',
+              });
+            } catch (e) { /* 标签页可能已关闭 */ }
+          }
+          sendResponse({ ok: true });
+          break;
+        }
+        /* 悬浮球：回传本页采集结果（存 chrome.storage.session，仅内存，不落盘） */
+        case 'FLOAT_RESULT': {
+          const tabId = sender.tab && sender.tab.id;
+          const payload = (msg.payload && msg.payload.payload) || null;
+          if (tabId != null && payload) {
+            const rec = { at: Date.now(), url: sender.tab.url, payload };
+            floatResults.set(tabId, rec);
+            try { await chrome.storage.session.set({ ['sh_float_' + tabId]: rec }); } catch (e) { /* ignore */ }
+          }
+          sendResponse({ ok: true });
+          break;
+        }
+        /* 悬浮球：读取某标签页最近一次采集结果（供弹窗读取） */
+        case 'GET_FLOAT_RESULT': {
+          const tabId = msg.payload && msg.payload.tabId;
+          let result = floatResults.get(tabId) || null;
+          if (!result && tabId != null) {
+            try {
+              const s = await chrome.storage.session.get('sh_float_' + tabId);
+              result = s['sh_float_' + tabId] || null;
+            } catch (e) { /* ignore */ }
+          }
+          sendResponse({ ok: true, result });
           break;
         }
         case 'CAPTURE_START': {

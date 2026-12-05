@@ -39,6 +39,21 @@ const gen = await page.evaluate(() => ({
 }));
 const genBad = ['#', '%', '"', '<', '>', '&', '\\'].filter((c) => gen.href.includes(c));
 
+/* 2.5) 悬浮球坞：章节 + 用户脚本可下载 */
+const ballLinks = await page.evaluate(() => ({
+  hasSection: /悬浮球坞/.test(document.body.innerText),
+  extZip: !!document.querySelector('a[href$="sessionharvest-extension.zip"]'),
+  userScript: !!document.querySelector('a[href*="sessionharvest-ball.user.js"]'),
+}));
+const usResp = await page.request.get(new URL('userscript/sessionharvest-ball.user.js', SITE).href);
+const usBody = await usResp.text();
+const userScriptOk = usResp.status() === 200
+  && usBody.includes('@match        http://*/*')
+  && usBody.includes('window.SessionHarvestBall')
+  && usBody.includes('window.__SH_FLOAT_AUTOMOUNT = true;');
+const zipResp = await page.request.get(new URL('downloads/sessionharvest-extension.zip', SITE).href);
+console.log('  悬浮球章节:', JSON.stringify(ballLinks), '| 用户脚本 HTTP', usResp.status(), usBody.length, '字符 | 插件包 HTTP', zipResp.status());
+
 /* 3) 收集台：示例数据 */
 await page.click('#btnSample');
 await sleep(600);
@@ -83,6 +98,10 @@ const checks = {
   '线上首页 200': resp.status() === 200,
   '页面无 JS 报错': errors.length === 0,
   '4 个便签链接就绪': links.every((l) => l.href.startsWith('javascript:') && l.href.length > 500),
+  '线上页面含悬浮球坞章节': ballLinks.hasSection,
+  '悬浮球坞入口齐全': ballLinks.extZip && ballLinks.userScript,
+  '线上用户脚本可下载': userScriptOk,
+  '线上插件包可下载': zipResp.status() === 200,
   '生成器产物 URL 安全': genBad.length === 0,
   '生成器产物可执行': (() => { try { new Function(gen.href.replace(/^javascript:/, '')); return true; } catch (e) { return false; } })(),
   '收集台统计已渲染': /Cookie/.test(stats),

@@ -2,6 +2,11 @@
 
 > 针对「**云浏览器（比特 / AdsPower / 紫鸟 / GoLogin…）** → 取授权 token → 用**网址便签脚本 / 插件脚本**读取**所有标签页**的登录信息与 F12 级数据 → **迁移复用登录态**」这一整套需求的可执行方案。
 >
+> **v2.1 新增「悬浮球坞」**：把「完整采集」做成一颗悬浮在页面上的球 —— 装好之后
+> **每个标签页自动出现**，球上直接显示本页凭据数量，点开即可发起完整采集并查看结果，
+> 不需要逐页点插件、不需要点书签。同一份内核同时提供
+> **Chrome/Edge 插件版**（含 HttpOnly Cookie）与**跨浏览器用户脚本版**（Tampermonkey/Violentmonkey）。
+>
 > v2.0 借鉴了 GitHub 上三个同类项目的做法并做了强化：
 > **nsozturk/storagedump**（IndexedDB/CacheStorage/SW 全量导出）、
 > **ravitejakamalapuram/session-transfer**（AES-256-GCM 加密包 + Playwright storageState 导出）、
@@ -20,13 +25,15 @@
 
 **站点能做什么**
 
-1. 把 4 个便签（完整采集 / 找 Token / 复制 Token / 抓请求）拖进书签栏；
-2. 在任意**已登录**页面点一下便签 → 浮层出现，采集 Cookie、localStorage、sessionStorage、IndexedDB、环境指纹；
-3. 点「发送到收集台」→ **自动弹出收集台窗口**并投递数据；
-4. 收集台把凭据**智能归类**（access_token / refresh_token / JWT / session …，含有效期识别），一键导出
+1. **悬浮球坞**：每个标签页自动浮出一颗球，显示本页凭据数量，点开即可完整采集并查看结果
+   （插件版 `.zip` / 跨浏览器用户脚本版 `.user.js`，均在站点下载）；
+2. 把 4 个便签（完整采集 / 找 Token / 复制 Token / 抓请求）拖进书签栏；
+3. 在任意**已登录**页面点一下便签 → 浮层出现，采集 Cookie、localStorage、sessionStorage、IndexedDB、环境指纹；
+4. 点「发送到收集台」→ **自动弹出收集台窗口**并投递数据；
+5. 收集台把凭据**智能归类**（access_token / refresh_token / JWT / session …，含有效期识别），一键导出
    `session.json` / `storage-state.json`（Playwright）/ `cookies.txt` / `cookies.json` / `tokens.txt` / `tokens.csv` / `env.json`；
-5. 现场生成**自定义便签**（勾选采集项与输出方式，实时出代码，可拖可复制）；
-6. 下载配套 Chrome 插件版与 CDP 脚本版。
+6. 现场生成**自定义便签**（勾选采集项与输出方式，实时出代码，可拖可复制）；
+7. 下载悬浮球插件版、跨浏览器用户脚本版与 CDP 脚本版。
 
 > 便签里的「收集台地址」是**候选列表**（当前域名优先 + 备用域名），
 > 投递时逐个尝试，第一个应答 `sh-ack` 的即被采用 —— 所以同一份便签换域名也不会失效。
@@ -38,17 +45,74 @@ Pages 已启用并构建成功。
 **重新发布（改了站点源码后）：**
 
 ```bash
-# 1) 重建便签（让收集台指向你的正式域名）
+# 1) 重建便签 + 用户脚本（让收集台指向你的正式域名）
 npm run build:site
+npm run build:userscript
 
 # 2) 推到 GitHub Pages
 export GH_TOKEN=<你的 PAT>          # 需 repo + workflow 权限
-bash site/deploy-github-pages.sh
+bash site/deploy-github-pages.sh   # 内部会调用 build-publish.sh 组装完整发布目录
 
 # 3) 同步到备用站（可选）
 export SURGE_LOGIN=... SURGE_TOKEN=...
 bash site/deploy-surge.sh
+
+# 4) 线上验收
+node test/live.test.mjs https://ravenculbertsonzqgqq-ux.github.io/sessionharvest/
 ```
+
+> `site/build-publish.sh` 是唯一的发布目录组装入口：站点 + 扩展 + CDP + vendor +
+> `downloads/*.zip` + `userscript/*.user.js` 一次成型，两套部署脚本共用。
+
+---
+
+## 0.5 ★ 悬浮球坞（v2.1 新增，主推形态）
+
+「完整采集」不再是一个要点的按钮，而是一颗**自动浮在每个页面上的球**。
+
+```
+extension/content/floating-ball.js   ← 共享内核（一份代码，三处复用）
+site/userscript/sessionharvest-ball.user.js  ← 由内核自动生成（跨浏览器发行版）
+site/build-userscript.mjs            ← 用户脚本构建脚本（勿手改产物）
+```
+
+### 能力
+
+| 能力 | 插件版（Chromium） | 用户脚本版（非 Chromium） |
+|---|---|---|
+| **每个标签页自动出现**，无需点击 | ✔ 内容脚本全站注入 | ✔ `@match http(s)://*/*` |
+| 球上显示本页凭据数量 + 命中高亮 | ✔ | ✔ |
+| 浏览器工具栏徽标同步 | ✔ `chrome.action` | ✘（浏览器限制） |
+| 完整采集：Cookie / localStorage / sessionStorage / IndexedDB | ✔ | ✔ |
+| **HttpOnly Cookie** | ✔ `chrome.cookies` API | ✘ 浏览器不允许脚本读取 |
+| 拖动换位置 + 位置持久化 | ✔ `chrome.storage.local` | ✔ `localStorage` |
+| 复制 token / 下载 JSON / tokens.txt / cookies.txt | ✔ | ✔ |
+| 一键「发送到收集台」 | ✔ | ✔ |
+| 「扫描所有标签页」 | ✔ 后台 `SCAN` | ✘ |
+| 隐藏 / 恢复 | ✔ | ✔ |
+
+### 安装
+
+* **插件版**：下载 `downloads/sessionharvest-extension.zip` → 解压 → `chrome://extensions`
+  → 开发者模式 → 「加载已解压的扩展程序」→ 选 `extension/` 目录。
+  装完**所有标签页**都会自动出现悬浮球（无需重启浏览器，已开的页面刷新一次即可）。
+* **用户脚本版**：下载 `userscript/sessionharvest-ball.user.js` → 装 Tampermonkey /
+  Violentmonkey / Greasemonkey → 新建脚本 → 粘贴 → 保存。Firefox、Safari、Edge、
+  国产浏览器等**非 Chromium** 环境用这个。
+
+### 设计要点（踩过的坑）
+
+* **内核必须跑在扩展的隔离世界里**。早期版本把内核 `<script src>` 注入到**页面主世界**，
+  结果内容脚本拿不到 `chrome.runtime`，`GET_TAB_COOKIES`（HttpOnly）永远失败、
+  工具栏徽标也刷不出来 —— 现在内核直接作为 content script 运行，与包装器同世界。
+* **跨世界不能靠 DOM expando 传数据**。隔离世界给 DOM 节点挂 `host.__shData`，
+  页面主世界**读不到**（expando 是按世界隔离的）。采集结果改为
+  「内容脚本 → `chrome.runtime.sendMessage` → 后台 → `chrome.storage.session`」回传，
+  敏感数据全程留在扩展侧，页面脚本也拿不到。
+* **Service Worker 不能给自己发消息**，`chrome.runtime.sendMessage` 在 SW 里会报
+  “Receiving end does not exist”。测试里改为直接读 `chrome.storage.session`。
+* 用户脚本由 `site/build-userscript.mjs` 从共享内核生成，**不要手改产物**，
+  否则两份代码会分叉。
 
 ---
 
@@ -80,21 +144,23 @@ bash site/deploy-surge.sh
 
 ## 1. 三条路线能力对照
 
-| 能力 | 便签脚本<br>`bookmarklet/` | Chrome 插件 v2<br>`extension/` | CDP<br>`cdp/` |
-|---|---|---|---|
-| 当前页 localStorage / sessionStorage | ✅ | ✅ | ✅ |
-| **所有标签页**的存储 | ❌ | ✅ | ✅ |
-| HttpOnly Cookie | ❌ | ✅ `chrome.cookies` | ✅ `Storage.getCookies` |
-| **partitioned (CHIPS)** Cookie | ❌ | ✅ | ✅ |
-| 请求头 **Authorization** | ❌ | ✅ `webRequest` | ✅ |
-| **IndexedDB**（含 Map/Set/BigInt/循环引用） | ❌ | ✅ | ✅ |
-| **CacheStorage / ServiceWorker** | ❌ | ✅ | ⚠️ 仅 SW 注册 |
-| 环境指纹线索（UA/时区/分辨率/WebGL/Canvas） | ❌ | ✅ | ✅ |
-| **网络请求 + 响应体**（F12 Network） | ❌ | ⚠️ 需授权 `debugger` | ✅ |
-| **控制台日志**（F12 Console） | ❌ | ⚠️ 需授权 `debugger` | ✅ |
-| **导出可迁移包** | ❌ | ✅ 6 种格式 | ✅ 3 种格式 |
-| **写回登录态（迁移）** | ❌ | ✅ 插件内导入恢复 | ✅ `restore-state.mjs` |
-| 免安装随开随用 | ✅ | ❌ | ❌ |
+| 能力 | 便签脚本<br>`bookmarklet/` | 悬浮球坞<br>插件 / 用户脚本 | Chrome 插件 v2<br>`extension/` | CDP<br>`cdp/` |
+|---|---|---|---|---|
+| **每个标签页自动出现、零点击** | ✘ | ✔ | ✘ | ✘ |
+| 当前页 localStorage / sessionStorage | ✅ | ✅ | ✅ | ✅ |
+| **所有标签页**的存储 | ❌ | ⚠️ 插件可扫全部标签页 | ✅ | ✅ |
+| HttpOnly Cookie | ❌ | ✅ 插件版 / ❌ 用户脚本 | ✅ `chrome.cookies` | ✅ `Storage.getCookies` |
+| **partitioned (CHIPS)** Cookie | ❌ | ✅ 插件版 | ✅ | ✅ |
+| 请求头 **Authorization** | ❌ | ❌ | ✅ `webRequest` | ✅ |
+| **IndexedDB**（含 Map/Set/BigInt/循环引用） | ❌ | ✅ | ✅ | ✅ |
+| **CacheStorage / ServiceWorker** | ❌ | ❌ | ✅ | ⚠️ 仅 SW 注册 |
+| 环境指纹线索（UA/时区/分辨率/WebGL/Canvas） | ❌ | ✅ | ✅ | ✅ |
+| **网络请求 + 响应体**（F12 Network） | ❌ | ❌ | ⚠️ 需授权 `debugger` | ✅ |
+| **控制台日志**（F12 Console） | ❌ | ❌ | ⚠️ 需授权 `debugger` | ✅ |
+| **导出可迁移包** | ❌ | ⚠️ JSON/tokens/cookies.txt | ✅ 6 种格式 | ✅ 3 种格式 |
+| **写回登录态（迁移）** | ❌ | ❌ | ✅ 插件内导入恢复 | ✅ `restore-state.mjs` |
+| 非 Chromium 浏览器可用 | ✅ | ✅ 用户脚本版 | ❌ | ❌ |
+| 免安装随开随用 | ✅ | ⚠️ 需装脚本管理器 | ❌ | ❌ |
 
 ---
 
@@ -255,6 +321,9 @@ curl -X POST https://target.com/api/oauth/token \
 | 便签在书签栏点不动 / 代码被截断 | `javascript:` URL 里的 `#` 之后全变 fragment | 代码里避免 `# % " < > & \`（本项目已做，并写了自动校验） |
 | CURL 便签抓不到请求 | 刷新页面后钩子失效 | 刷新后重新点一次便签 |
 | CURL 便签没有 Cookie 头 | 浏览器自动附加的 Cookie 是网络层加的，页面 JS 看不到 | 要真实请求头用 CDP 或插件 `debugger` 模式 |
+| 悬浮球不出现 / 采不到 HttpOnly | 内核被注入到**页面主世界**，内容脚本的隔离世界拿不到 `chrome.runtime` | 内核直接作为 content script 运行，与包装器同世界 |
+| 采集结果页面读不到 | 隔离世界给 DOM 挂的 expando（`host.__shData`）**不跨世界共享** | 改走「内容脚本 → 后台 → `chrome.storage.session`」通道 |
+| Service Worker 里发消息报 “Receiving end does not exist” | SW 不能给自己发 `chrome.runtime.sendMessage` | 改成直接读 `chrome.storage.session` |
 | 端口连不上 | 比特默认开端口扫描保护 | 指纹里设 `"portScanProtect": "0"` |
 | CDP 端口连不上 | 用了管理面端口（50325 / 54345）而不是 CDP 端口 | `curl http://host:port/json/version` 能返回 `webSocketDebuggerUrl` 才是 CDP |
 
@@ -264,13 +333,15 @@ curl -X POST https://target.com/api/oauth/token \
 
 ```bash
 npm i -D playwright && npx playwright install chromium
-npm test              # = cdp + bookmarklet + extension + roundtrip + site
+npm test              # = cdp + bookmarklet + extension + floating + roundtrip + site
 npm run test:cdp
 npm run test:bookmarklet
 npm run test:extension
+npm run test:floating  # 悬浮球坞端到端（多标签自动出现 / 采集 / 拖动 / 工具栏徽标 / 用户脚本）
 npm run test:roundtrip
 npm run test:site     # 网页版本地端到端（起静态服务 + fixture 站点）
 npm run test:live     # 网页版线上验收（node test/live.test.mjs https://sessionharvest.surge.sh/）
+npm run build:userscript  # 由共享内核重新生成用户脚本
 ```
 
 已验证通过（全部真实浏览器端到端，非 mock）：
@@ -279,8 +350,15 @@ npm run test:live     # 网页版线上验收（node test/live.test.mjs https://
 * **插件 v2**：IndexedDB 采集（含库内 token 识别）、跨 iframe storage、环境指纹、Playwright state、Netscape cookies.txt、ZIP 魔数校验、AES 加密往返、脱敏、cURL 生成、恢复写入
 * **便签 4 形态**：面板出现、token 命中、cURL 含 Authorization 与请求体
 * **迁移闭环**：A 环境登录 → 导出 → B 环境（全新、未登录）导入 → **HttpOnly session cookie 值完全一致**、localStorage token 恢复、IndexedDB 进包
-* **网页版本地**（12 项）：无 JS 报错、4 便签就绪、生成器产物 URL 安全且可执行、收集台统计与智能归类、导出下载、便签面板与 IndexedDB/token 采集、跨页投递到收集台
-* **网页版线上**（13 项，对着 https://sessionharvest.surge.sh/ 实跑）：上面全部 + 首页 200 + 收集台弹窗真实回传
+* **悬浮球坞**（21 项，真实 Chromium）：两个标签页**自动**出现悬浮球、徽标计数与高亮、点开面板、
+  完整采集拿到 IndexedDB/token、**扩展补齐 HttpOnly Cookie**（含 `httpOnly` 标记）、
+  采集结果经后台消息通道取回、拖动换位且位置持久化、工具栏徽标与标题同步、
+  用户脚本版（非 Chromium 路线）自动注入并采到 IndexedDB 与 token
+* **网页版本地**（15 项）：无 JS 报错、4 便签就绪、**悬浮球坞章节与插件/用户脚本入口齐全、
+  用户脚本可下载且内容正确**、生成器产物 URL 安全且可执行、收集台统计与智能归类、
+  导出下载、便签面板与 IndexedDB/token 采集、跨页投递到收集台
+* **网页版线上**（16 项，对着线上地址实跑）：上面全部 + 首页 200 + 收集台弹窗真实回传
+  + 用户脚本与插件包可下载
 
 ---
 
@@ -297,8 +375,13 @@ site/assets/styles.css          深色响应式主题
 site/bookmarklets/src/*.js      4 个便签的源码模板
 site/bookmarklets/*.js          构建产物（勿手改）
 site/build-bookmarklets.mjs     构建脚本：注入收集台候选 + 敏感字符校验 + 语法校验
+site/build-userscript.mjs       由共享内核生成跨浏览器用户脚本
+site/build-publish.sh           组装发布目录（站点 + 扩展 + CDP + vendor + 下载包）
 site/deploy-github-pages.sh     一键发布到 GitHub Pages
+site/deploy-surge.sh            一键发布到 Surge（备用站）
 site/push-via-api.py            用 REST API 提交站点文件（不需要 git 凭据助手）
+site/userscript/
+  sessionharvest-ball.user.js   悬浮球用户脚本（构建产物，勿手改）
 ```
 
 ### 原有三路线
@@ -309,10 +392,13 @@ cloud-browser-token-kit/
 ├── package.json
 ├── extension/                   ← 通用 MV3 插件（可直接"加载已解压"）
 │   ├── manifest.json
-│   ├── background.js
+│   ├── background.js            ← 采集 / 抓包 / 恢复 / 悬浮球回传
 │   ├── exporter.js
 │   ├── popup.html
-│   └── popup.js
+│   ├── popup.js
+│   └── content/
+│       ├── floating-ball.js     ← 悬浮球共享内核（插件 / 用户脚本 / 便签共用）
+│       └── floating.js          ← MV3 内容脚本包装器（隔离世界内挂载内核）
 ├── bookmarklet/                 ← 便签脚本 4 种形态
 │   ├── install.html
 │   ├── dump.js                  (FULL)
@@ -327,6 +413,8 @@ cloud-browser-token-kit/
 └── test/                        ← 端到端自测（本地 fixture 站点）
     ├── fixture.mjs  helpers.mjs
     ├── run.mjs  ext.test.mjs  bookmarklet.test.mjs  roundtrip.mjs
+    ├── floating.test.mjs        ← 悬浮球坞端到端（多标签 / HttpOnly / 拖动 / 徽标）
+    └── live.test.mjs            ← 线上站点验收
 ```
 
 ---

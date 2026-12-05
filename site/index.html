@@ -13,21 +13,82 @@
 
 <header class="hero">
   <h1><span>SessionHarvest</span> · 网页登录态采集与迁移</h1>
-  <p>把任意<strong>已登录网页</strong>的登录凭据（Cookie / localStorage / sessionStorage / IndexedDB / Authorization 头）用「网址便签脚本」一键提取出来，在本页<strong>智能整理</strong>后，按需导出为 <code>JSON</code> / <code>cookies.txt</code> / <code>Playwright storageState</code> / <code>tokens.txt</code> / <code>CSV</code> 等格式，用于<strong>迁移复用登录态、无缝登录</strong>。</p>
+  <p>把任意<strong>已登录网页</strong>的登录凭据（Cookie / localStorage / sessionStorage / IndexedDB / Authorization 头）用<strong>悬浮球坞</strong>一键提取出来，在本页<strong>智能整理</strong>后，按需导出为 <code>JSON</code> / <code>cookies.txt</code> / <code>Playwright storageState</code> / <code>tokens.txt</code> / <code>CSV</code> 等格式，用于<strong>迁移复用登录态、无缝登录</strong>。</p>
   <p class="muted">全部处理都在你自己的浏览器本地完成，页面不联网上传任何数据。</p>
   <div class="badges">
+    <span class="badge">悬浮球坞 · 每个标签页自动出现</span>
     <span class="badge">免安装 · 拖到书签栏即用</span>
-    <span class="badge">跨浏览器通用</span>
+    <span class="badge">跨浏览器通用（含非 Chromium）</span>
     <span class="badge">支持已登录页面</span>
     <span class="badge">HttpOnly / IndexedDB / JWT 识别</span>
     <span class="badge">多格式导出</span>
   </div>
 </header>
 
+<!-- ============================================================ 悬浮球坞 -->
+<section>
+  <h2><span class="n">1</span>悬浮球坞 · 每个标签页自动出现</h2>
+  <p class="sub">装好之后，<strong>每个已登录的标签页都会自动浮出一颗球</strong>：球上直接显示本页识别到的凭据数量，
+    点开就能<strong>发起完整采集并查看结果</strong> —— 不需要逐页点插件、不需要点书签。</p>
+
+  <div class="grid">
+    <div class="card">
+      <h3 style="margin:0 0 4px;font-size:16px">① Chrome / Edge 插件版 <span class="tag t-jwt">推荐</span></h3>
+      <p class="muted">MV3 插件，内容脚本在<strong>所有 http(s) 页面</strong>自动注入悬浮球。额外能拿到
+        <strong>HttpOnly Cookie</strong>（chrome.cookies API）、同步<strong>工具栏徽标</strong>，并可一键「扫描所有标签页」。</p>
+      <div class="row" style="margin-top:10px">
+        <a class="btn primary" href="downloads/sessionharvest-extension.zip" download>⬇ 下载插件版（.zip）</a>
+        <a class="btn" href="downloads/sessionharvest-toolkit.zip" download>⬇ 下载全套工具包</a>
+      </div>
+      <div class="muted" style="margin-top:10px">安装：解压 → <code>chrome://extensions</code> 打开开发者模式 →
+        「加载已解压的扩展程序」→ 选 <code>extension/</code> 目录。</div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 4px;font-size:16px">② 用户脚本版 <span class="tag t-access">非 Chromium 浏览器</span></h3>
+      <p class="muted">同一份内核打包成 <code>.user.js</code>：<strong>Firefox / Safari / Edge / 国产浏览器</strong>等
+        装上 Tampermonkey / Violentmonkey / Greasemonkey 后同样<strong>每个页面自动出现悬浮球</strong>。</p>
+      <div class="row" style="margin-top:10px">
+        <a class="btn violet" href="userscript/sessionharvest-ball.user.js" download>⬇ 下载用户脚本（.user.js）</a>
+      </div>
+      <div class="muted" style="margin-top:10px">安装：浏览器扩展商店装 Tampermonkey → 新建脚本 → 粘贴本文件 → 保存。
+        用户脚本拿不到 HttpOnly Cookie（浏览器限制），其余能力一致。</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="font-size:15px;margin:0 0 10px">悬浮球能做什么</h3>
+    <div class="row" style="gap:18px;align-items:flex-start">
+      <div style="flex:1 1 220px">
+        <div class="muted"><strong>悬浮展示</strong></div>
+        <div class="muted">球上实时显示本页凭据数量，命中时高亮；浏览器工具栏徽标同步（插件版）。</div>
+      </div>
+      <div style="flex:1 1 220px">
+        <div class="muted"><strong>一键完整采集</strong></div>
+        <div class="muted">Cookie / localStorage / sessionStorage / IndexedDB + 环境指纹，插件版自动补齐 HttpOnly。</div>
+      </div>
+      <div style="flex:1 1 220px">
+        <div class="muted"><strong>结果直达</strong></div>
+        <div class="muted">面板直接列出 token 明细，可复制 token、下载 JSON / tokens.txt / cookies.txt，或一键送到本页收集台。</div>
+      </div>
+      <div style="flex:1 1 220px">
+        <div class="muted"><strong>可拖动 / 位置记忆</strong></div>
+        <div class="muted">拖到顺手的位置，下次打开还在原地；也可隐藏。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notice">
+    ⚠️ 悬浮球在<strong>每个页面</strong>都会出现，包括没有登录的站点。采集内容只在你点击「完整采集」时才会读取，
+    全部在本地完成；请只用于<strong>你自己拥有或已获授权</strong>的站点与账号。
+  </div>
+</section>
+
 <!-- ============================================================ 安装 -->
 <section>
-  <h2><span class="n">1</span>安装便签脚本</h2>
-  <p class="sub">把下面任意一个按钮<strong>拖到浏览器书签栏</strong>（或右键 → 收藏此链接）。之后在任意已登录站点点一下即可。</p>
+  <h2><span class="n">2</span>安装便签脚本</h2>
+  <p class="sub">不想装扩展？把下面任意一个按钮<strong>拖到浏览器书签栏</strong>（或右键 → 收藏此链接），
+    之后在任意已登录站点点一下即可（便签只能读<strong>当前页</strong>）。</p>
 
   <div class="grid">
     <div class="card">
@@ -63,7 +124,7 @@
 
 <!-- ============================================================ 收集台 -->
 <section>
-  <h2><span class="n">2</span>收集台 · 智能整理</h2>
+  <h2><span class="n">3</span>收集台 · 智能整理</h2>
   <p class="sub">在目标页点「① 完整采集 → 发送到收集台」，会自动<strong>弹出一个收集台窗口</strong>并把数据投递进去；也可以直接把便签复制的 JSON 粘贴/拖到下面。</p>
 
   <div class="card">
@@ -111,11 +172,12 @@
 
 <!-- ============================================================ 配套工具 -->
 <section>
-  <h2><span class="n">3</span>配套工具 · 插件版 / CDP 脚本版</h2>
+  <h2><span class="n">4</span>配套工具 · 插件版 / CDP 脚本版</h2>
   <p class="sub">便签脚本只能读「当前页」。需要<strong>扫全部标签页、拿 HttpOnly Cookie、导出加密包、跨环境迁移</strong>时，用配套的 Chrome 插件或 CDP 脚本。</p>
   <div class="card">
     <div class="row">
       <a class="btn primary" href="downloads/sessionharvest-extension.zip" download>⬇ 下载 Chrome 插件版（.zip）</a>
+      <a class="btn violet" href="userscript/sessionharvest-ball.user.js" download>⬇ 下载悬浮球用户脚本（.user.js）</a>
       <a class="btn" href="downloads/sessionharvest-toolkit.zip" download>⬇ 下载全套工具包（插件 + CDP + vendor）</a>
     </div>
     <div class="muted" style="margin-top:10px">
@@ -127,7 +189,7 @@
 
 <!-- ============================================================ 生成器 -->
 <section>
-  <h2><span class="n">4</span>自定义便签生成器</h2>
+  <h2><span class="n">5</span>自定义便签生成器</h2>
   <p class="sub">按需定制采集内容与输出方式，实时生成代码，一键复制或拖到书签栏。</p>
 
   <div class="card">
@@ -164,18 +226,20 @@
 
 <!-- ============================================================ 说明 -->
 <section>
-  <h2><span class="n">5</span>能力边界与常见问题</h2>
+  <h2><span class="n">6</span>能力边界与常见问题</h2>
   <div class="card">
     <table>
-      <thead><tr><th>能力</th><th>便签脚本</th><th>配套插件 / CDP</th></tr></thead>
+      <thead><tr><th>能力</th><th>悬浮球坞<br><span class="muted">插件 / 用户脚本</span></th><th>便签脚本</th><th>配套插件 / CDP</th></tr></thead>
       <tbody>
-        <tr><td>当前页 localStorage / sessionStorage / cookie</td><td>✔</td><td>✔</td></tr>
-        <tr><td>IndexedDB（很多 B 端站点把 token 存这）</td><td>✔（完整采集形态）</td><td>✔</td></tr>
-        <tr><td>其它标签页的内容</td><td>✘ 跨源，网页脚本拿不到</td><td>✔ 插件 / CDP</td></tr>
-        <tr><td>HttpOnly Cookie</td><td>✘</td><td>✔ 插件 cookies API / CDP</td></tr>
-        <tr><td>浏览器自动附加的 Cookie 请求头</td><td>✘ 网络层加的，页面 JS 看不到</td><td>✔ CDP Network 域</td></tr>
-        <tr><td>网络请求体 / 响应体、控制台日志（= F12）</td><td>⚠ 仅 fetch/XHR 钩子能看请求</td><td>✔ CDP</td></tr>
-        <tr><td>通行密钥 / WebAuthn / 硬件凭据</td><td>✘ 任何工具都搬不走</td><td>✘</td></tr>
+        <tr><td>每个标签页自动出现、无需点击</td><td>✔</td><td>✘ 每次要点书签</td><td>✘ 插件要开弹窗</td></tr>
+        <tr><td>当前页 localStorage / sessionStorage / cookie</td><td>✔</td><td>✔</td><td>✔</td></tr>
+        <tr><td>IndexedDB（很多 B 端站点把 token 存这）</td><td>✔</td><td>✔（完整采集形态）</td><td>✔</td></tr>
+        <tr><td>其它标签页的内容</td><td>⚠ 插件可「扫描所有标签页」</td><td>✘ 跨源，网页脚本拿不到</td><td>✔ 插件 / CDP</td></tr>
+        <tr><td>HttpOnly Cookie</td><td>✔ 插件版 / ✘ 用户脚本</td><td>✘</td><td>✔ 插件 cookies API / CDP</td></tr>
+        <tr><td>浏览器自动附加的 Cookie 请求头</td><td>✘ 网络层加的，页面 JS 看不到</td><td>✘</td><td>✔ CDP Network 域</td></tr>
+        <tr><td>网络请求体 / 响应体、控制台日志（= F12）</td><td>✘</td><td>⚠ 仅 fetch/XHR 钩子能看请求</td><td>✔ CDP</td></tr>
+        <tr><td>非 Chromium 浏览器可用</td><td>✔ 用户脚本版</td><td>✔</td><td>⚠ 插件仅 Chromium</td></tr>
+        <tr><td>通行密钥 / WebAuthn / 硬件凭据</td><td>✘ 任何工具都搬不走</td><td>✘</td><td>✘</td></tr>
       </tbody>
     </table>
   </div>
@@ -197,7 +261,8 @@
 
 <footer>
   <p>SessionHarvest · 纯前端实现，无后端、无追踪、无遥测。所有解析与导出都在你的浏览器本地完成。</p>
-  <p>配套：Chrome 插件版（可扫所有标签页 + HttpOnly + IndexedDB + 导出加密包）、CDP 脚本版（等价 F12 + 跨环境迁移）。</p>
+  <p>配套：悬浮球坞插件版（每个标签页自动出现 + HttpOnly + 扫描所有标签页 + 导出加密包）、
+    跨浏览器用户脚本版、CDP 脚本版（等价 F12 + 跨环境迁移）。</p>
 </footer>
 
 </div>

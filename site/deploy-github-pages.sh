@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# deploy-github-pages.sh —— 一键把 site/ 发布到 GitHub Pages
+# deploy-github-pages.sh —— 一键把站点发布到 GitHub Pages
 # -----------------------------------------------------------------------------
 # 前置条件：需要一个对目标仓库有 **Contents: Read and write** 权限的
 #           fine-grained PAT（或 classic PAT，勾选 repo + workflow）。
@@ -24,7 +24,8 @@ PAGES_PATH="${PAGES_PATH:-/}"
 SOURCES="${SOURCES:-github-pages}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SITE_DIR="$(cd "$SCRIPT_DIR" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+PUBLISH_DIR="${PUBLISH_DIR:-/tmp/sessionharvest-pages-publish}"
 
 if [[ -z "${GH_TOKEN:-}" ]]; then
   echo "✗ 请先设置 GH_TOKEN 环境变量（PAT 需含 Contents: Read and write）"
@@ -57,6 +58,10 @@ if [[ "$WRITE_OK" != "201" && "$WRITE_OK" != "200" ]]; then
 fi
 curl -sf "${AUTH[@]}" -X DELETE "${API}/repos/${REPO_OWNER}/${REPO_NAME}/contents/.perm-probe" >/dev/null || true
 
+echo "▶ 组装发布目录"
+PUBLISH_DIR="$(bash "$SCRIPT_DIR/build-publish.sh" "$PUBLISH_DIR" | tail -n 1 | sed 's/.*: //')"
+echo "  发布目录: ${PUBLISH_DIR}"
+
 # Pages 源分支决定文件要提交到哪个分支
 if [[ "$SOURCES" == "github-pages" ]]; then
   PAGES_BRANCH="gh-pages"
@@ -66,7 +71,7 @@ fi
 
 echo "▶ 用 GitHub API 提交站点文件 → ${PAGES_BRANCH}"
 python3 "$SCRIPT_DIR/push-via-api.py" \
-  --repo "${REPO_OWNER}/${REPO_NAME}" --branch "${PAGES_BRANCH}" --dir "$SITE_DIR" --token-env GH_TOKEN
+  --repo "${REPO_OWNER}/${REPO_NAME}" --branch "${PAGES_BRANCH}" --dir "${PUBLISH_DIR}" --token-env GH_TOKEN
 
 echo "▶ 配置 GitHub Pages（源: ${PAGES_BRANCH}${PAGES_PATH}）"
 PAGES_BODY="{\"source\":{\"branch\":\"${PAGES_BRANCH}\",\"path\":\"${PAGES_PATH}\"}}"
@@ -79,5 +84,4 @@ echo "✅ 已配置 GitHub Pages"
 echo "   站点地址: ${URL}"
 echo "   （首次构建需要 1–2 分钟，稍后刷新即可）"
 echo ""
-echo "※ 记得把便签重新构建一次，让收集台指向正式域名："
-echo "   node site/build-bookmarklets.mjs --urls ${URL} --out site/bookmarklets"
+echo "※ 验收：node test/live.test.mjs ${URL}"

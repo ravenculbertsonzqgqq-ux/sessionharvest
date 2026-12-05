@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "SessionHarvest · 登录态采集与迁移",
-  "version": "2.0.0",
-  "description": "采集任意站点的登录凭据（Cookie/HttpOnly、localStorage、sessionStorage、IndexedDB、CacheStorage、ServiceWorker、Authorization 头），导出为 Playwright storageState / cookies.txt / cURL / 加密迁移包，并可一键恢复到其它环境。",
+  "version": "2.1.0",
+  "description": "在每个已登录页面显示悬浮球，实时显示凭据数量并一键采集（Cookie/HttpOnly、localStorage、sessionStorage、IndexedDB、Authorization 头），导出为 Playwright storageState / cookies.txt / cURL / 加密迁移包，并可一键恢复到其它环境。",
   "permissions": [
     "tabs",
     "scripting",
@@ -19,6 +19,20 @@
     "service_worker": "background.js",
     "type": "module"
   },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content/floating-ball.js", "content/floating.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["content/floating-ball.js"],
+      "matches": ["http://*/*", "https://*/*"]
+    }
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "SessionHarvest"

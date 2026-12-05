@@ -66,6 +66,20 @@ const gen = await page.evaluate(() => {
 });
 const genBad = ['#', '%', '"', '<', '>', '&', '\\'].filter((c) => gen.href.includes(c));
 
+/* ---- 2.5) 悬浮球坞入口 ---- */
+const ballLinks = await page.evaluate(() => ({
+  hasSection: /悬浮球坞/.test(document.body.innerText),
+  extZip: !!document.querySelector('a[href$="sessionharvest-extension.zip"]'),
+  userScript: !!document.querySelector('a[href*="sessionharvest-ball.user.js"]'),
+}));
+const userScriptResp = await page.request.get(SITE + 'userscript/sessionharvest-ball.user.js');
+const userScriptBody = await userScriptResp.text();
+const userScriptOk = userScriptResp.status() === 200
+  && userScriptBody.includes('@match        http://*/*')
+  && userScriptBody.includes('window.SessionHarvestBall')
+  && userScriptBody.includes('window.__SH_FLOAT_AUTOMOUNT = true;');
+console.log('  悬浮球章节:', JSON.stringify(ballLinks), '| 用户脚本 HTTP', userScriptResp.status(), userScriptBody.length, '字符');
+
 /* ---- 3) 收集台解析 ---- */
 await page.click('#btnSample');
 await sleep(400);
@@ -115,6 +129,9 @@ if (collector) {
 const checks = {
   '页面无 JS 报错': errors.length === 0,
   '4 个便签链接就绪': links.every((l) => l.href.startsWith('javascript:') && l.href.length > 500),
+  '页面含悬浮球坞章节': ballLinks.hasSection,
+  '悬浮球坞有插件与用户脚本入口': ballLinks.extZip && ballLinks.userScript,
+  '用户脚本可下载且内容正确': userScriptOk,
   '生成器产物 URL 安全': genBad.length === 0,
   '生成器产物可执行': (() => { try { new Function(gen.href.replace(/^javascript:/, '')); return true; } catch (e) { return false; } })(),
   '收集台统计已渲染': /Cookie/.test(stats) && /识别到的凭据/.test(stats),
