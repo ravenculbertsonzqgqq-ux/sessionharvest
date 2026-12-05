@@ -47,7 +47,13 @@ console.log('  HTTP', uresp.status, ubody.length, '字符');
 const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR_REAL, 'manifest.json'), 'utf8'));
 const hasContentScript = (manifest.content_scripts || []).some((c) =>
   (c.js || []).some((j) => j.includes('floating-ball')));
-console.log('  manifest 版本', manifest.version, '| 内容脚本含悬浮球内核:', hasContentScript);
+const iconFiles = [...new Set([
+  ...Object.values(manifest.icons || {}),
+  ...Object.values(manifest.action?.default_icon || {}),
+])];
+const iconsExist = iconFiles.length > 0 && iconFiles.every((p) => fs.existsSync(path.join(EXT_DIR_REAL, p)));
+console.log('  manifest 版本', manifest.version, '| 内容脚本含悬浮球内核:', hasContentScript,
+  '| 图标:', iconFiles.length ? iconFiles.join(',') : '❌无', '| 文件齐全:', iconsExist);
 
 /* 3) 用线上插件加载浏览器 */
 const PROFILE = path.join(TMP, 'profile');
@@ -67,19 +73,37 @@ await sleep(3500);
 
 async function ballInfo(page) {
   return page.evaluate(() => {
-    const host = document.getElementById('__sh_floating_ball_host__');
-    if (!host || !host.shadowRoot) return { exists: false };
+    /* ⚠️ 必须用 querySelectorAll：getElementById 只返回第一个重复 id 的元素，
+       会掩盖「其实有两个球」的问题。 */
+    const hosts = document.querySelectorAll('#__sh_floating_ball_host__');
+    const host = hosts[0];
+    if (!host || !host.shadowRoot) return { exists: false, hostCount: hosts.length };
     const q = (s) => host.shadowRoot.querySelector(s);
     const ball = q('[data-sh-ball]');
     const badge = q('[data-sh-badge]');
     const r = ball ? ball.getBoundingClientRect() : { left: 0, top: 0 };
+    const cs = ball ? getComputedStyle(ball) : null;
+
+    /* 命中测试：球中心最顶层是不是它（是否被页面元素挡住） */
+    let hitIsBall = false;
+    try {
+      const el = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
+      hitIsBall = !!(el && (el === host || el.id === '__sh_floating_ball_host__'));
+    } catch (e) { /* ignore */ }
+
     return {
       exists: true,
+      hostCount: hosts.length,
       badge: badge ? badge.textContent : null,
       badgeVisible: badge ? !badge.classList.contains('zero') : false,
       hit: ball ? ball.classList.contains('hit') : false,
       left: Math.round(r.left),
       top: Math.round(r.top),
+      painted: !!(cs && cs.display !== 'none' && cs.visibility === 'visible' && Number(cs.opacity) > 0
+        && r.width > 10 && r.height > 10),
+      inViewport: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1,
+      hitIsBall,
+      mainWorldClean: typeof window.SessionHarvestBall === 'undefined',
     };
   });
 }
@@ -167,9 +191,14 @@ const checks = {
   '线上插件包可下载': zresp.status === 200 && zbuf.length > 10000,
   '线上插件包可解压且含内核': fs.existsSync(path.join(EXT_DIR_REAL, 'content/floating-ball.js')),
   '线上 manifest 含悬浮球内容脚本': hasContentScript && manifest.version === '2.1.0',
+  '线上扩展带图标': iconsExist === true,
   '线上用户脚本可下载': uresp.status === 200 && ubody.includes('window.SessionHarvestBall'),
   '线上插件·标签页A 自动出现悬浮球': i1.exists,
   '线上插件·标签页B 自动出现悬浮球': i2.exists,
+  '线上插件每页只有 1 个球（无重复）': i1.hostCount === 1 && i2.hostCount === 1,
+  '线上悬浮球真实渲染出来': i1.painted === true && i1.inViewport === true,
+  '线上悬浮球未被页面元素遮挡': i1.hitIsBall === true,
+  '线上页面主世界未被污染': i1.mainWorldClean === true,
   '球上显示凭据数量': Number(i1.badge) >= 3 && i1.badgeVisible,
   '命中时球体高亮': i1.hit === true,
   '点击可展开面板': panelOpen,
