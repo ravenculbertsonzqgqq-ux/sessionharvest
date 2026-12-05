@@ -51,8 +51,19 @@ window.__SH_FLOAT_AUTOMOUNT = true;
 
   /* 键名像不像凭据 */
   const TOKEN_KEY_RE = /(access|refresh|id|user|bearer|session|csrf|xsrf|oauth|auth)?[_-]?token|jwt|authorization|credential|secret|sessionid|sid$|api[-_]?key|^auth$|^uid$|^user_?id$/i;
+  /* Cookie 单独一套更宽的规则：Cookie 名字短（session / sid / rt），
+     且站点 formats.js 的 COOKIE_KEY 也是这套 —— 两边判定必须一致，
+     否则悬浮球徽标数字会和收集台里的结果对不上。 */
+  const COOKIE_KEY_RE = /token|jwt|auth|session|sid$|refresh|csrf|xsrf|secret|credential|^_|remember/i;
   const JWT_RE = /^[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}$/;
   const TOKENISH_RE = /^(bearer|basic)\s+\S/i;
+
+  /** 判定某个键值对是否算「疑似凭据」；src 用于区分 cookie 与 storage */
+  function isCredential(src, key, value) {
+    const s = String(value == null ? '' : value);
+    const byKey = src === 'cookie' ? COOKIE_KEY_RE.test(key) : TOKEN_KEY_RE.test(key);
+    return byKey || JWT_RE.test(s) || TOKENISH_RE.test(s);
+  }
 
   /* ------------------------------------------------------- 基础工具 */
   function isExt() {
@@ -137,7 +148,7 @@ window.__SH_FLOAT_AUTOMOUNT = true;
     const push = (src, path, key, value) => {
       if (value == null) return;
       const s = String(value);
-      if (TOKEN_KEY_RE.test(key) || JWT_RE.test(s) || TOKENISH_RE.test(s)) hits.push({ src, path, key, value: s });
+      if (isCredential(src, key, s)) hits.push({ src, path, key, value: s });
     };
     for (const k of Object.keys(ls)) push('localStorage', 'localStorage.' + k, k, ls[k]);
     for (const k of Object.keys(ss)) push('sessionStorage', 'sessionStorage.' + k, k, ss[k]);
@@ -251,17 +262,17 @@ window.__SH_FLOAT_AUTOMOUNT = true;
 
   function countHits(p) {
     let n = 0;
-    const scan = (obj, prefix) => {
+    const scan = (obj, prefix, src) => {
       for (const k of Object.keys(obj || {})) {
         const v = obj[k];
         if (typeof v === 'string') {
-          if (TOKEN_KEY_RE.test(k) || JWT_RE.test(v) || TOKENISH_RE.test(v)) n++;
-        } else if (v && typeof v === 'object') scan(v, prefix + k + '.');
+          if (isCredential(src, k, v)) n++;
+        } else if (v && typeof v === 'object') scan(v, prefix + k + '.', src);
       }
     };
-    scan(p.localStorage, 'ls.');
-    scan(p.sessionStorage, 'ss.');
-    scan(p.cookies, 'ck.');
+    scan(p.localStorage, 'ls.', 'localStorage');
+    scan(p.sessionStorage, 'ss.', 'sessionStorage');
+    scan(p.cookies, 'ck.', 'cookie');
     for (const db of p.indexedDB || []) {
       for (const st of db.stores || []) {
         for (const rec of st.records || []) {
@@ -407,13 +418,13 @@ window.__SH_FLOAT_AUTOMOUNT = true;
     const body = state.shadow.querySelector('[data-sh-body]');
     body.innerHTML = '';
     const rows = [];
-    const push = (src, path, value) => {
+    const push = (src, path, key, value) => {
       const s = String(value == null ? '' : value);
-      if (TOKEN_KEY_RE.test(path) || JWT_RE.test(s) || TOKENISH_RE.test(s)) rows.push([src, path, s]);
+      if (isCredential(src, key == null ? path : key, s)) rows.push([src, path, s]);
     };
-    for (const k of Object.keys(d.localStorage || {})) push('localStorage', 'localStorage.' + k, d.localStorage[k]);
-    for (const k of Object.keys(d.sessionStorage || {})) push('sessionStorage', 'sessionStorage.' + k, d.sessionStorage[k]);
-    for (const k of Object.keys(d.cookies || {})) push('cookie', 'cookie.' + k, d.cookies[k]);
+    for (const k of Object.keys(d.localStorage || {})) push('localStorage', 'localStorage.' + k, k, d.localStorage[k]);
+    for (const k of Object.keys(d.sessionStorage || {})) push('sessionStorage', 'sessionStorage.' + k, k, d.sessionStorage[k]);
+    for (const k of Object.keys(d.cookies || {})) push('cookie', 'cookie.' + k, k, d.cookies[k]);
 
     if (!rows.length) {
       const p = document.createElement('div');
@@ -462,13 +473,13 @@ window.__SH_FLOAT_AUTOMOUNT = true;
 
   function tokenText(d) {
     const lines = [];
-    const push = (path, value) => {
+    const push = (src, path, key, value) => {
       const s = String(value == null ? '' : value);
-      if (TOKEN_KEY_RE.test(path) || JWT_RE.test(s) || TOKENISH_RE.test(s)) lines.push(path + ' = ' + s);
+      if (isCredential(src, key, s)) lines.push(path + ' = ' + s);
     };
-    for (const k of Object.keys(d.localStorage || {})) push('localStorage.' + k, d.localStorage[k]);
-    for (const k of Object.keys(d.sessionStorage || {})) push('sessionStorage.' + k, d.sessionStorage[k]);
-    for (const k of Object.keys(d.cookies || {})) push('cookie.' + k, d.cookies[k]);
+    for (const k of Object.keys(d.localStorage || {})) push('localStorage', 'localStorage.' + k, k, d.localStorage[k]);
+    for (const k of Object.keys(d.sessionStorage || {})) push('sessionStorage', 'sessionStorage.' + k, k, d.sessionStorage[k]);
+    for (const k of Object.keys(d.cookies || {})) push('cookie', 'cookie.' + k, k, d.cookies[k]);
     return lines.join('\n');
   }
 

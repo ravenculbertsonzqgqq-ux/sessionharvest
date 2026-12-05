@@ -113,6 +113,9 @@ site/build-userscript.mjs            ← 用户脚本构建脚本（勿手改产
   “Receiving end does not exist”。测试里改为直接读 `chrome.storage.session`。
 * 用户脚本由 `site/build-userscript.mjs` 从共享内核生成，**不要手改产物**，
   否则两份代码会分叉。
+* **Cookie 判定规则必须与收集台一致**。悬浮球的 `COOKIE_KEY_RE` 与站点
+  `site/assets/formats.js` 的 `COOKIE_KEY` 是同一套正则 —— 否则悬浮球徽标显示
+  6、收集台却列出 8，用户会怀疑数据丢了。测试里有交叉校验防止两边改岔。
 
 ---
 

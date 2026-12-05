@@ -137,6 +137,23 @@ const msgResult = await (async () => {
 })();
 console.log('  消息通道:', JSON.stringify(msgResult));
 
+/* 一致性交叉校验：
+   悬浮球的 Cookie 判定规则必须与站点收集台 formats.js 的 COOKIE_KEY **完全一致**，
+   否则悬浮球徽标数字会和收集台里的结果对不上。 */
+const siteFormats = fs.readFileSync(path.join(ROOT, 'site/assets/formats.js'), 'utf8');
+const coreSrc = fs.readFileSync(path.join(ROOT, 'extension/content/floating-ball.js'), 'utf8');
+const ruleMatch = await p1.evaluate(([siteSrc, core]) => {
+  const m = core.match(/const COOKIE_KEY_RE = (\/[^\n]+\/[a-z]*);/);
+  const t = siteSrc.match(/const COOKIE_KEY = (\/[^\n]+\/[a-z]*);/);
+  if (!m || !t) return { ok: false, reason: '未找到两条规则' };
+  const coreRe = eval(m[1]);
+  const siteRe = eval(t[1]);
+  const names = ['session', 'sid', 'refresh_cookie', 'rt', 'csrfToken', 'theme', 'lang', 'sid_ticket', 'remember_me', '_ga', 'access_token', 'JSESSIONID', 'px'];
+  const diffs = names.filter((n) => coreRe.test(n) !== siteRe.test(n));
+  return { ok: diffs.length === 0, diffs, core: m[1], site: t[1] };
+}, [siteFormats, coreSrc]);
+console.log('  Cookie 判定规则一致性:', ruleMatch.ok ? '✅ 一致' : '❌ 不一致 ' + JSON.stringify(ruleMatch.diffs));
+
 /* 拖动 → 位置变化并持久化（扩展侧存在 chrome.storage.local） */
 const before = await ballInfo(p1);
 await p1.evaluate(() => {
@@ -208,6 +225,7 @@ const checks = {
   '面板列出 token 详情': /access_token/.test(collected.bodyText),
   '扩展补齐 HttpOnly Cookie': !!extResult && extResult.httpOnlyNames.includes('session'),
   '后台消息通道可取回结果': !!msgResult && Number(msgResult.hitCount) >= 3,
+  'Cookie 判定规则与收集台一致': ruleMatch.ok === true,
   '采集中拿到 IndexedDB 库': !!extResult && extResult.idbNames.includes('demo-db'),
   '采集中拿到 access_token': !!extResult && extResult.tokenPresent === true,
   'session Cookie 标记为 HttpOnly': !!extResult && (extResult.httpOnlyFlags || []).includes('session'),
